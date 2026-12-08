@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Langs Games — Top Up Game Cepat, Aman, Murah</title>
+<meta name="description" content="Langs Games — top up game all game: Mobile Legends, Free Fire, PUBG Mobile, Genshin Impact, dan lainnya. Bayar QRIS & e-wallet, diamond terkirim otomatis.">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  // Konfigurasi Supabase — kosong = Mode Demo (data contoh lokal).
+  window.LANGSGAMES_CONFIG = { SUPABASE_URL: "", SUPABASE_ANON_KEY: "" };
+  if (window.tailwind) {
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            canvas: "#050B1E",
+            glass: "#0B1530",
+            glasshover: "#122046",
+            raised: "#16224A",
+            neon: "#2E7CF6",
+            neondeep: "#1D63D8",
+            cyanneon: "#38BDF8"
+          },
+          fontFamily: {
+            sans: ["Plus Jakarta Sans", "system-ui", "sans-serif"],
+            mono: ["JetBrains Mono", "ui-monospace", "monospace"]
+          }
+        }
+      }
+    };
+  }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<!-- qrcode.min.js: library QR vendored (qrcode-generator 1.4.4, MIT) — render QRIS offline, tanpa CDN. -->
+<script src="qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  body { background-color: #050B1E; }
+  .dot-bg {
+    background-image: radial-gradient(rgba(56,189,248,0.10) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .glass {
+    background: rgba(11,21,48,0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(46,124,246,0.35);
+    box-shadow: 0 0 0 1px rgba(46,124,246,0.12), 0 0 24px rgba(46,124,246,0.20), 0 8px 24px rgba(2,6,23,0.6);
+  }
+  .glass-plain {
+    background: rgba(11,21,48,0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(46,124,246,0.35);
+  }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+  .toast-in { animation: toast-in 200ms ease-out; }
+</style>
+</head>
+<body class="bg-[#050B1E] text-slate-300 font-sans min-h-screen overflow-x-hidden">
+
+<!-- ============ TOP NAV (desktop) ============ -->
+<header class="hidden md:block sticky top-0 z-30 bg-[#050B1E]/85 backdrop-blur-md border-b border-[#2E7CF6]/20">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-6">
+    <a href="#/" data-action="nav-home" class="shrink-0 flex items-center gap-2" aria-label="Langs Games — Beranda">
+      <img src="logo.png" alt="Langs Games" class="h-10 w-auto object-cover object-center rounded-lg">
+    </a>
+    <div class="relative flex-1 max-w-md">
+      <i data-lucide="search" class="w-[18px] h-[18px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+      <label for="search-desktop" class="sr-only">Cari game</label>
+      <input id="search-desktop" type="text" autocomplete="off" placeholder="Cari game… (mis. Mobile Legends)"
+        class="w-full h-11 pl-10 pr-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6] focus:ring-offset-1 focus:ring-offset-[#050B1E]">
+    </div>
+    <nav class="ml-auto flex items-center gap-1" aria-label="Navigasi utama">
+      <a href="#/" data-action="nav-home" class="nav-link h-11 px-4 inline-flex items-center gap-2 rounded-xl text-sm font-semibold text-white hover:bg-white/5">Beranda</a>
+      <a href="#/cari" data-action="nav-search" class="nav-link h-11 px-4 inline-flex items-center gap-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">Cari Game</a>
+      <a href="https://wa.me/6285135548128" target="_blank" rel="noopener" data-action="nav-wa" class="h-11 px-4 inline-flex items-center gap-2 rounded-xl text-sm font-medium text-sky-300 hover:bg-white/5"><i data-lucide="message-circle" class="w-[18px] h-[18px]"></i>Bantuan</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ============ TOP BAR (mobile) ============ -->
+<div class="md:hidden sticky top-0 z-30 bg-[#050B1E]/90 backdrop-blur-md border-b border-[#2E7CF6]/20">
+  <div class="px-4 h-14 flex items-center gap-3">
+    <a href="#/" data-action="nav-home" class="flex items-center gap-2" aria-label="Langs Games — Beranda">
+      <img src="logo.png" alt="Langs Games" class="h-9 w-auto object-cover object-center rounded-lg">
+    </a>
+    <span class="ml-auto inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Mode Demo</span>
+  </div>
+</div>
+
+<main id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 md:pb-10">
+  <div id="view"></div>
+</main>
+
+<!-- ============ BOTTOM NAV (mobile) ============ -->
+<nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050B1E]/90 backdrop-blur-md border-t border-[#2E7CF6]/30 py-2 pb-[max(8px,env(safe-area-inset-bottom))]" aria-label="Navigasi bawah">
+  <div class="grid grid-cols-4 max-w-md mx-auto">
+    <a href="#/" data-action="nav-home" data-nav="home" class="bottom-nav flex flex-col items-center gap-1 py-1 text-slate-400">
+      <i data-lucide="home" class="w-5 h-5"></i><span class="text-[11px] font-medium">Beranda</span>
+    </a>
+    <a href="#/cari" data-action="nav-search" data-nav="search" class="bottom-nav flex flex-col items-center gap-1 py-1 text-slate-400">
+      <i data-lucide="search" class="w-5 h-5"></i><span class="text-[11px] font-medium">Cari</span>
+    </a>
+    <a href="#/status" data-action="nav-status" data-nav="status" class="bottom-nav flex flex-col items-center gap-1 py-1 text-slate-400">
+      <i data-lucide="receipt-text" class="w-5 h-5"></i><span class="text-[11px] font-medium">Status</span>
+    </a>
+    <a href="https://wa.me/6285135548128" target="_blank" rel="noopener" data-action="nav-wa" class="bottom-nav flex flex-col items-center gap-1 py-1 text-slate-400">
+      <i data-lucide="message-circle" class="w-5 h-5"></i><span class="text-[11px] font-medium">Bantuan</span>
+    </a>
+  </div>
+</nav>
+
+<!-- ============ FOOTER ============ -->
+<footer class="border-t border-slate-400/15">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div>
+        <p class="text-sm font-semibold text-white">Langs Games</p>
+        <p class="text-xs text-slate-400 mt-1">Top up game all game — cepat, aman, murah. Bayar QRIS &amp; e-wallet, diamond terkirim otomatis.</p>
+        <p class="text-xs text-slate-400 mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Mode Demo — data contoh, harga contoh, belum terhubung ke Duitku &amp; Digiflazz</p>
+      </div>
+      <a href="https://wa.me/6285135548128" target="_blank" rel="noopener" data-action="footer-wa" class="h-11 px-5 inline-flex items-center justify-center gap-2 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium whitespace-nowrap">
+        <i data-lucide="message-circle" class="w-[18px] h-[18px]"></i>Chat Admin (WA)
+      </a>
+    </div>
+    <p class="text-xs text-slate-500 mt-6">© 2026 Langs Games — brand Langs Store. Harga contoh dapat berubah; harga final ditetapkan admin.</p>
+  </div>
+</footer>
+
+<!-- ============ TOAST ============ -->
+<div id="toast-root" class="fixed top-4 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-4 z-50 w-[calc(100%-2rem)] max-w-sm space-y-2" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* Langs Games — Modul 1: shell + beranda/katalog + detail (baca)
+   Mode Demo: SUPABASE_URL/ANON_KEY kosong -> data contoh lokal.
+   Bila config diisi, katalog dibaca dari Supabase (games + products). */
+const CONFIG = window.LANGSGAMES_CONFIG || {};
+const IS_DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
+const WA_LINK = "https://wa.me/6285135548128";
+
+/* ---------- Util ---------- */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function rp(n) { return "Rp" + Number(n).toLocaleString("id-ID"); }
+function refreshIcons() { if (window.lucide) { window.lucide.createIcons(); } }
+function showToast(msg, kind) {
+  const root = document.getElementById("toast-root");
+  const icon = kind === "error" ? "x-circle" : (kind === "info" ? "info" : "check-circle-2");
+  const el = document.createElement("div");
+  el.className = "toast-in glass rounded-xl px-4 py-3 text-sm text-white flex items-start gap-2";
+  el.innerHTML = '<i data-lucide="' + icon + '" class="w-5 h-5 shrink-0 text-sky-300"></i><span>' + esc(msg) + "</span>";
+  root.appendChild(el);
+  refreshIcons();
+  setTimeout(function () { el.remove(); }, 4000);
+}
+
+/* ---------- Data contoh (Mode Demo) — harga contoh, bukan harga final ---------- */
+const DEMO_GAMES = [
+  { slug: "mobile-legends", name: "Mobile Legends", publisher: "Moonton", category: "MOBA", color: "#2563EB", initial: "M", popular: true, sort: 1,
+    cover: "games/mobile-legends.jpg",
+    userIdLabel: "User ID", userIdExample: "12345678 (Zone ID: 1234)", userIdHelp: "Buka profil Mobile Legends — User ID dan Zone ID ada di bawah nama kamu.",
+    pattern: "^\\d{5,12}$",
+    serverLabel: "Zone ID",
+    serverPattern: "^\\d{4}$",
+    needsServer: true, serverNote: "Zone ID (4 digit) diisi terpisah dari User ID.",
+    nominals: [
+      { name: "86 Diamond", price: 22000 }, { name: "172 Diamond", price: 43000 },
+      { name: "257 Diamond", price: 64000 }, { name: "706 Diamond", price: 172000 },
+      { name: "1050 Diamond", price: 256000 }, { name: "2195 Diamond", price: 525000 },
+      { name: "Twilight Pass", price: 128000 }, { name: "Weekly Diamond Pass", price: 27000 } ] },
+  { slug: "free-fire", name: "Free Fire", publisher: "Garena", category: "Battle Royale", color: "#F59E0B", initial: "F", popular: true, sort: 2,
+    cover: "games/free-fire.jpg",
+    userIdLabel: "User ID", userIdExample: "123456789", userIdHelp: "Buka profil Free Fire — User ID ada di bawah nama kamu.",
+    pattern: "^\\d{9,11}$",
+    needsServer: false, serverNote: "",
+    nominals: [
+      { name: "50 Diamond", price: 7000 }, { name: "140 Diamond", price: 18000 },
+      { name: "355 Diamond", price: 45000 }, { name: "720 Diamond", price: 89000 },
+      { name: "1450 Diamond", price: 175000 }, { name: "2180 Diamond", price: 260000 },
+      { name: "Membership Mingguan", price: 29000 }, { name: "Membership Bulanan", price: 89000 } ] },
+  { slug: "pubg-mobile", name: "PUBG Mobile", publisher: "Level Infinite", category: "Battle Royale", color: "#EA580C", initial: "P", popular: true, sort: 3,
+    cover: "games/pubg-mobile.jpg",
+    userIdLabel: "User ID", userIdExample: "5123456789", userIdHelp: "Buka profil PUBG Mobile — User ID (Character ID) ada di bawah nama kamu.",
+    pattern: "^\\d{5,12}$",
+    needsServer: false, serverNote: "",
+    nominals: [
+      { name: "60 UC", price: 14000 }, { name: "300 UC", price: 72000 },
+      { name: "600 UC", price: 145000 }, { name: "1500 UC", price: 355000 },
+      { name: "3000 UC", price: 705000 }, { name: "6000 UC", price: 1400000 } ] },
+  { slug: "genshin-impact", name: "Genshin Impact", publisher: "HoYoverse", category: "RPG", color: "#0EA5E9", initial: "G", popular: true, sort: 4,
+    cover: "games/genshin-impact.jpg",
+    userIdLabel: "UID", userIdExample: "800123456 (Server Asia)", userIdHelp: "UID ada di pojok kanan bawah layar game. Pastikan server sesuai dengan akunmu.",
+    pattern: "^\\d{9}$",
+    serverLabel: "Server",
+    serverOptions: ["Asia", "America", "Europe", "TW, HK, MO"],
+    needsServer: true, serverNote: "Pilih server: Asia, America, Europe, atau TW/HK/MO.",
+    nominals: [
+      { name: "60 Genesis Crystal", price: 15000 }, { name: "330 Genesis Crystal", price: 75000 },
+      { name: "1090 Genesis Crystal", price: 240000 }, { name: "2240 Genesis Crystal", price: 490000 },
+      { name: "3880 Genesis Crystal", price: 750000 }, { name: "Blessing of the Welkin Moon", price: 75000 } ] },
+  { slug: "honor-of-kings", name: "Honor of Kings", publisher: "TiMi Studio", category: "MOBA", color: "#EAB308", initial: "H", popular: true, sort: 5,
+    cover: "games/honor-of-kings.jpg",
+    userIdLabel: "User ID", userIdExample: "123456789", userIdHelp: "Buka profil Honor of Kings — User ID ada di halaman profil kamu.",
+    pattern: "^\\d{9,11}$",
+    needsServer: false, serverNote: "",
+    nominals: [
+      { name: "16 Token", price: 4000 }, { name: "80 Token", price: 15000 },
+      { name: "240 Token", price: 45000 }, { name: "400 Token", price: 74000 },
+      { name: "800 Token", price: 148000 }, { name: "2400 Token", price: 440000 } ] },
+  { slug: "roblox", name: "Roblox", publisher: "Roblox Corp", category: "Sandbox", color: "#DC2626", initial: "R", popular: true, sort: 6,
+    cover: "games/roblox.jpg",
+    userIdLabel: "Username", userIdExample: "namaakun123", userIdHelp: "Masukkan username Roblox kamu (bukan display name).",
+    pattern: "^[A-Za-z0-9_]{3,20}$",
+    needsServer: false, serverNote: "",
+    nominals: [
+      { name: "80 Robux", price: 13000 }, { name: "400 Robux", price: 65000 },
+      { name: "800 Robux", price: 125000 }, { name: "1700 Robux", price: 260000 },
+      { name: "4500 Robux", price: 680000 } ] },
+  { slug: "valorant", name: "Valorant", publisher: "Riot Games", category: "FPS", color: "#E11D48", initial: "V", popular: false, sort: 7,
+    cover: "games/valorant.jpg",
+    userIdLabel: "Riot ID", userIdExample: "namakamu#1234", userIdHelp: "Riot ID ada di profil Valorant — format nama#tag.",
+    pattern: "^.{3,16}#[A-Za-z0-9]{3,5}$",
+    needsServer: false, serverNote: "",
+    nominals: [
+      { name: "475 Points", price: 55000 }, { name: "1000 Points", price: 110000 },
+      { name: "2050 Points", price: 215000 }, { name: "3650 Points", price: 375000 },
+      { name: "5350 Points", price: 545000 }, { name: "11000 Points", price: 1090000 } ] },
+  { slug: "blood-strike", name: "Blood Strike", publisher: "NetEase", category: "Battle Royale", color: "#059669", initial: "B", popular: false, sort: 8,
+    cover: "games/blood-strike.jpg",
+    userIdLabel: "User ID", userIdExample: "123456789", userIdHelp: "Buka profil Blood Strike — User ID ada di bawah nama kamu.",
+    pattern: "^\\d{9,11}$",
+    needsServer: false, serverNote: "",
+    nominals: [
+      { name: "100 Gold", price: 13000 }, { name: "300 Gold", price: 38000 },
+      { name: "500 Gold", price: 62000 }, { name: "1000 Gold", price: 120000 },
+      { name: "2000 Gold", price: 235000 } ] },
+  { slug: "ragnarok-m", name: "Ragnarok M: Eternal Love", publisher: "Gravity", category: "RPG", color: "#DB2777", initial: "R", popular: false, sort: 9,
+    cover: "games/ragnarok-m.jpg",
+    userIdLabel: "User ID", userIdExample: "123456789", userIdHelp: "User ID ada di halaman profil karakter Ragnarok M.",
+    pattern: "^\\d{5,12}$",
+    needsServer: false, serverNote: "",
+    nominals: [
+      { name: "60 Big Cat Coin", price: 15000 }, { name: "300 Big Cat Coin", price: 72000 },
+      { name: "980 Big Cat Coin", price: 235000 }, { name: "1980 Big Cat Coin", price: 465000 } ] },
+  { slug: "arena-of-valor", name: "Arena of Valor", publisher: "TiMi Studio", category: "MOBA", color: "#0891B2", initial: "A", popular: false, sort: 10,
+    cover: "games/arena-of-valor.jpg",
+    userIdLabel: "User ID", userIdExample: "123456789", userIdHelp: "Buka profil Arena of Valor — User ID ada di bawah nama kamu.",
+    pattern: "^\\d{9,11}$",
+    needsServer: false, serverNote: "",
+    nominals: [
+      { name: "40 Voucher", price: 9000 }, { name: "120 Voucher", price: 27000 },
+      { name: "250 Voucher", price: 55000 }, { name: "500 Voucher", price: 108000 },
+      { name: "1000 Voucher", price: 210000 } ] },
+  { slug: "call-of-duty-mobile", name: "Call of Duty Mobile", publisher: "Activision", category: "FPS", color: "#65A30D", initial: "C", popular: false, sort: 11,
+    cover: "games/call-of-duty-mobile.jpg",
+    userIdLabel: "User ID", userIdExample: "123456789", userIdHelp: "Buka profil Call of Duty Mobile — User ID ada di halaman profil kamu.",
+    pattern: "^\\d{5,12}$",
+    needsServer: false, serverNote: "",
+    nominals: [
+      { name: "80 CP", price: 13000 }, { name: "400 CP", price: 62000 },
+      { name: "800 CP", price: 120000 }, { name: "2000 CP", price: 295000 },
+      { name: "4000 CP", price: 580000 } ] },
+  { slug: "zenless-zone-zero", name: "Zenless Zone Zero", publisher: "HoYoverse", category: "RPG", color: "#0D9488", initial: "Z", popular: false, sort: 12,
+    cover: "games/zenless-zone-zero.jpg",
+    userIdLabel: "UID", userIdExample: "1300123456 (Server Asia)", userIdHelp: "UID ada di pojok layar game. Pastikan server sesuai dengan akunmu.",
+    pattern: "^\\d{9,10}$",
+    serverLabel: "Server",
+    serverOptions: ["Asia", "America", "Europe", "TW, HK, MO"],
+    needsServer: true, serverNote: "Pilih server: Asia, America, Europe, atau TW/HK/MO.",
+    nominals: [
+      { name: "60 Monochrome", price: 15000 }, { name: "330 Monochrome", price: 75000 },
+      { name: "1090 Monochrome", price: 240000 }, { name: "2240 Monochrome", price: 490000 },
+      { name: "3880 Monochrome", price: 750000 }, { name: "Inter-Knot Membership", price: 75000 } ] }
+];
+
+const CATEGORIES = ["Semua", "MOBA", "Battle Royale", "RPG", "FPS", "Sandbox"];
+
+/* ---------- State ---------- */
+let sb = null;
+let gamesCache = null;
+let gamesError = null;
+let selectedNominal = null;
+let currentQuery = "";
+let currentCategory = "Semua";
+
+if (!IS_DEMO && window.supabase) {
+  sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+}
+
+async function loadGames() {
+  if (gamesCache) return gamesCache;
+  if (IS_DEMO) {
+    await new Promise(function (r) { setTimeout(r, 350); });
+    gamesCache = DEMO_GAMES.slice().sort(function (a, b) { return a.sort - b.sort; });
+    return gamesCache;
+  }
+  try {
+    const res = await sb.from("games").select("*").eq("is_active", true).order("sort_order", { ascending: true }).order("name", { ascending: true });
+    if (res.error) throw res.error;
+    gamesCache = res.data.map(function (g) {
+      return {
+        slug: g.slug, name: g.name, publisher: g.publisher || "", category: g.category || "Lainnya",
+        color: "#2563EB", initial: (g.name || "?").charAt(0).toUpperCase(), popular: !!g.is_popular, sort: g.sort_order || 0,
+        cover: g.cover_url || ("games/" + g.slug + ".jpg"),
+        userIdLabel: g.user_id_label || "User ID", userIdExample: g.user_id_example || "",
+        userIdHelp: g.user_id_help || "Masukkan User ID game kamu.",
+        needsServer: !!g.needs_server, serverNote: "",
+        nominals: []
+      };
+    });
+    return gamesCache;
+  } catch (e) {
+    gamesError = e;
+    throw e;
+  }
+}
+
+async function loadNominals(gameSlug) {
+  if (IS_DEMO) {
+    const g = DEMO_GAMES.find(function (x) { return x.slug === gameSlug; });
+    return g ? g.nominals : [];
+  }
+  const game = (gamesCache || []).find(function (x) { return x.slug === gameSlug; });
+  if (!game) return [];
+  const res = await sb.from("products").select("id,name,sell_price").eq("game_id", game.id).eq("is_active", true).order("sort_order", { ascending: true });
+  if (res.error) throw res.error;
+  return res.data.map(function (p) { return { id: p.id, name: p.name, price: p.sell_price }; });
+}
+
+/* ---------- Render: kartu & skeleton ---------- */
+/* Gambar cover game resmi; bila gagal dimuat, img dihapus dan ubin warna + huruf awal tampil. */
+function coverImg(g, cls) {
+  if (!g.cover) return "";
+  return '<img src="' + esc(g.cover) + '" alt="' + esc(g.name) + '" loading="lazy" data-cover="1" class="' + cls + '">';
+}
+function gameTile(g) {
+  return '<div class="aspect-[3/4] rounded-xl overflow-hidden relative" style="background-color:' + g.color + '">' +
+    '<span class="absolute inset-0 flex items-center justify-center text-3xl md:text-4xl font-extrabold text-white/95">' + esc(g.initial) + '</span>' +
+    coverImg(g, "absolute inset-0 w-full h-full object-cover") + '</div>';
+}
+function gameCard(g) {
+  return '<a href="#/game/' + esc(g.slug) + '" data-action="open-game" data-slug="' + esc(g.slug) + '" ' +
+    'class="group block rounded-2xl border border-[#2E7CF6]/35 bg-[#0B1530]/70 backdrop-blur-md p-2 hover:-translate-y-0.5 hover:border-[#2E7CF6]/60 transition-[transform,border-color] duration-150">' +
+    gameTile(g) +
+    '<p class="text-sm font-semibold text-white mt-2 px-1 line-clamp-2 min-h-[2.5rem]" title="' + esc(g.name) + '">' + esc(g.name) + "</p>" +
+    '<p class="text-xs text-slate-400 px-1 pb-1">' + esc(g.category) + "</p></a>";
+}
+function skeletonGrid(n) {
+  let h = "";
+  for (let i = 0; i < n; i++) {
+    h += '<div class="rounded-2xl border border-[#2E7CF6]/20 bg-[#0B1530]/70 p-2"><div class="aspect-[3/4] rounded-xl animate-pulse bg-white/5"></div><div class="h-4 mt-2 mx-1 rounded animate-pulse bg-white/5"></div><div class="h-3 mt-1 mb-1 mx-1 w-2/3 rounded animate-pulse bg-white/5"></div></div>';
+  }
+  return h;
+}
+function errorBanner(msg) {
+  return '<div class="glass rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 border-rose-500/30">' +
+    '<i data-lucide="alert-triangle" class="w-6 h-6 text-rose-400 shrink-0"></i>' +
+    '<div class="flex-1"><p class="text-sm font-semibold text-white">Gagal memuat katalog</p>' +
+    '<p class="text-xs text-slate-400 mt-0.5">' + esc(msg) + "</p></div>" +
+    '<button type="button" data-action="retry-load" class="h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold whitespace-nowrap">Coba Lagi</button></div>';
+}
+function emptyState(icon, title, desc, btnLabel, btnAction) {
+  return '<div class="glass rounded-2xl py-12 px-6 text-center">' +
+    '<i data-lucide="' + icon + '" class="w-12 h-12 text-slate-500 mx-auto"></i>' +
+    '<p class="text-base font-semibold text-white mt-4">' + esc(title) + "</p>" +
+    '<p class="text-sm text-slate-400 mt-1">' + esc(desc) + "</p>" +
+    (btnLabel ? '<button type="button" data-action="' + btnAction + '" class="mt-5 h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold">' + esc(btnLabel) + "</button>" : "") +
+    "</div>";
+}
+function trustStrip() {
+  const items = [
+    ["zap", "Top-Up Cepat", "Proses otomatis"],
+    ["shield-check", "Pembayaran Aman", "QRIS & e-wallet resmi"],
+    ["tag", "Harga Murah", "Harga diatur transparan"],
+    ["message-circle", "Bantuan WA", "Admin siap bantu"]
+  ];
+  let h = '<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-8">';
+  items.forEach(function (it) {
+    h += '<div class="glass rounded-2xl p-4 flex items-start gap-3">' +
+      '<span class="w-10 h-10 shrink-0 rounded-xl bg-[#2E7CF6]/15 flex items-center justify-center"><i data-lucide="' + it[0] + '" class="w-5 h-5 text-sky-400"></i></span>' +
+      '<span><span class="block text-sm font-semibold text-white">' + it[1] + '</span>' +
+      '<span class="block text-xs text-slate-400 mt-0.5">' + it[2] + "</span></span></div>";
+  });
+  return h + "</div>";
+}
+
+/* ---------- Render: beranda ---------- */
+function renderHome(games, loading) {
+  const popular = games.filter(function (g) { return g.popular; });
+  const rest = games.filter(function (g) { return !g.popular; });
+  let h = "";
+  h += '<section class="mt-4 md:mt-6">';
+  h += '<div class="rounded-2xl border border-[#2E7CF6]/30 overflow-hidden"><img src="logo.png" alt="Langs Games — Top Up Game, Fast, Aman, Murah" class="w-full object-cover"></div>';
+  h += '<p class="text-center mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-300">Top Up Game &bull; Fast &bull; Aman &bull; Murah</p>';
+  h += '<p class="text-center text-sm text-slate-400 mt-1">Top up mu, lebih mudah di Langs Game!</p>';
+  h += "</section>";
+  h += '<section class="mt-6 md:hidden"><label for="search-mobile" class="text-xs font-semibold text-slate-300">Cari game</label>' +
+    '<div class="relative mt-1.5"><i data-lucide="search" class="w-[18px] h-[18px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>' +
+    '<input id="search-mobile" type="text" autocomplete="off" placeholder="Cari game… (mis. Mobile Legends)" value="' + esc(currentQuery) + '"' +
+    ' class="w-full h-11 pl-10 pr-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6] focus:ring-offset-1 focus:ring-offset-[#050B1E]"></div></section>';
+  h += '<section class="mt-8"><h2 class="text-lg font-semibold text-white">Popular Games</h2>';
+  if (loading) {
+    h += '<div class="grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4 mt-3">' + skeletonGrid(6) + "</div>";
+  } else {
+    h += '<div class="grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4 mt-3">' + popular.map(gameCard).join("") + "</div>";
+  }
+  h += "</section>";
+  h += '<section class="mt-8"><h2 class="text-lg font-semibold text-white">Semua Game</h2>';
+  if (loading) {
+    h += '<div class="grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4 mt-3">' + skeletonGrid(6) + "</div>";
+  } else if (rest.length === 0) {
+    h += '<div class="mt-3">' + emptyState("search-x", "Belum ada game lain", "Game populer sudah tampil di atas.", "", "") + "</div>";
+  } else {
+    h += '<div class="grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4 mt-3">' + rest.map(gameCard).join("") + "</div>";
+  }
+  h += "</section>";
+  h += trustStrip();
+  return h;
+}
+
+/* ---------- Render: katalog/cari ---------- */
+function filteredGames(games) {
+  let list = games;
+  if (currentCategory !== "Semua") list = list.filter(function (g) { return g.category === currentCategory; });
+  const q = currentQuery.trim().toLowerCase();
+  if (q.length >= 2) list = list.filter(function (g) { return g.name.toLowerCase().indexOf(q) !== -1 || (g.publisher || "").toLowerCase().indexOf(q) !== -1; });
+  return list;
+}
+function renderSearch(games, loading) {
+  let h = '<section class="mt-4 md:mt-6">';
+  h += '<h1 class="text-2xl font-bold tracking-tight text-white">Cari Game</h1>';
+  h += '<p class="text-sm text-slate-400 mt-1">' + (IS_DEMO ? games.length + " game contoh" : games.length + " game") + " tersedia — ketik minimal 2 huruf untuk mencari.</p>";
+  h += '<div class="relative mt-4"><i data-lucide="search" class="w-[18px] h-[18px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>' +
+    '<label for="search-page" class="sr-only">Cari game</label>' +
+    '<input id="search-page" type="text" autocomplete="off" placeholder="Cari game… (mis. Mobile Legends)" value="' + esc(currentQuery) + '"' +
+    ' class="w-full h-11 pl-10 pr-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6] focus:ring-offset-1 focus:ring-offset-[#050B1E]"></div>';
+  h += '<div class="flex gap-2 mt-3 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Filter kategori">';
+  CATEGORIES.forEach(function (c) {
+    const active = c === currentCategory;
+    h += '<button type="button" data-action="filter-category" data-category="' + esc(c) + '" class="h-11 px-4 shrink-0 rounded-full text-sm font-medium whitespace-nowrap ' +
+      (active ? "bg-[#1D63D8] text-white" : "border border-slate-700 bg-white/5 text-slate-300 hover:bg-white/10") + '">' + esc(c) + "</button>";
+  });
+  h += "</div></section>";
+  h += '<section class="mt-6">';
+  if (loading) {
+    h += '<div class="grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4">' + skeletonGrid(12) + "</div>";
+  } else {
+    const list = filteredGames(games);
+    if (list.length === 0) {
+      h += emptyState("search-x", "Game tidak ditemukan", "Tidak ada game yang cocok dengan pencarian" + (currentQuery ? " “" + currentQuery + "”" : "") + ".", "Tampilkan Semua Game", "reset-search");
+    } else {
+      h += '<p class="text-sm text-slate-400 mb-3"><span class="text-white font-semibold tabular-nums">' + list.length + "</span> game ditemukan</p>";
+      h += '<div class="grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4">' + list.map(gameCard).join("") + "</div>";
+    }
+  }
+  h += "</section>";
+  return h;
+}
+
+/* ---------- Render: detail game (baca) ---------- */
+function renderDetail(game, nominals, loading) {
+  let h = '<section class="mt-4 md:mt-6">';
+  h += '<a href="#/cari" data-action="back-search" class="inline-flex items-center gap-1.5 h-11 px-3 -ml-3 rounded-xl text-sm font-medium text-sky-300 hover:bg-white/5"><i data-lucide="arrow-left" class="w-[18px] h-[18px]"></i>Kembali ke katalog</a>';
+  h += '<div class="glass rounded-2xl p-4 md:p-6 mt-2 flex gap-4 items-start">';
+  h += '<div class="w-20 h-20 md:w-24 md:h-24 shrink-0 rounded-xl overflow-hidden relative flex items-center justify-center" style="background-color:' + game.color + '"><span class="text-4xl font-extrabold text-white/95">' + esc(game.initial) + '</span>' + coverImg(game, "absolute inset-0 w-full h-full object-cover") + '</div>';
+  h += '<div class="min-w-0"><h1 class="text-2xl font-bold tracking-tight text-white">' + esc(game.name) + "</h1>" +
+    '<p class="text-sm text-slate-400 mt-0.5">' + esc(game.publisher || "") + " &bull; " + esc(game.category) + "</p>" +
+    '<p class="text-xs text-slate-400 mt-2"><span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30"><span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Harga contoh</span></p></div>';
+  h += "</div></section>";
+  h += '<section class="glass rounded-2xl p-4 md:p-6 mt-4">';
+  h += '<h2 class="text-lg font-semibold text-white">Cara menemukan ' + esc(game.userIdLabel) + "</h2>";
+  h += '<p class="text-sm text-slate-300 mt-1 leading-relaxed">' + esc(game.userIdHelp) + "</p>";
+  h += '<p class="text-sm text-slate-400 mt-2">Contoh: <span class="font-mono text-sky-300">' + esc(game.userIdExample || "—") + "</span></p>";
+  if (game.needsServer) {
+    h += '<p class="text-sm text-amber-400 mt-2 inline-flex items-center gap-1.5"><i data-lucide="info" class="w-4 h-4"></i>' + esc(game.serverNote || "Game ini membutuhkan Server / Zone ID.") + "</p>";
+  }
+  h += "</section>";
+  h += '<section class="mt-6"><h2 class="text-lg font-semibold text-white">Pilih Nominal</h2>';
+  if (loading) {
+    h += '<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">';
+    for (let i = 0; i < 4; i++) h += '<div class="h-[68px] rounded-xl animate-pulse bg-white/5 border border-slate-700"></div>';
+    h += "</div>";
+  } else if (!nominals || nominals.length === 0) {
+    h += '<div class="mt-3">' + emptyState("package", "Nominal belum tersedia", "Nominal untuk game ini belum tersedia. Hubungi admin lewat WhatsApp.", "Chat Admin (WA)", "open-wa") + "</div>";
+  } else {
+    h += '<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">';
+    nominals.forEach(function (n, i) {
+      const sel = selectedNominal === i;
+      h += '<button type="button" data-action="select-nominal" data-index="' + i + '" ' +
+        'class="min-h-[44px] rounded-xl border p-3 text-left transition-[transform,border-color] duration-150 ' +
+        (sel ? "border-[#2E7CF6] bg-[#2E7CF6]/10 shadow-[0_0_0_1px_rgba(46,124,246,0.6),0_0_16px_rgba(46,124,246,0.35)]" : "border-slate-700 bg-white/5 hover:bg-white/10") + '">' +
+        '<span class="flex items-start justify-between gap-2"><span class="text-sm font-semibold text-white">' + esc(n.name) + "</span>" +
+        (sel ? '<i data-lucide="check-circle-2" class="w-4 h-4 shrink-0 text-sky-300"></i>' : "") + "</span>" +
+        '<span class="block text-sm font-bold text-sky-300 tabular-nums mt-1">' + rp(n.price) + "</span></button>";
+    });
+    h += "</div>";
+    h += '<p class="text-xs text-slate-400 mt-3">Harga di atas adalah harga contoh (Mode Demo). Harga final ditetapkan admin di panel admin.</p>';
+  }
+  h += "</section>";
+  if (nominals && nominals.length > 0) {
+    h += '<section class="mt-6"><button type="button" data-action="go-checkout" class="w-full h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] active:scale-[0.98] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-[transform,colors] duration-150">' +
+      '<i data-lucide="shopping-cart" class="w-[18px] h-[18px]"></i>Top Up Sekarang</button>' +
+      '<p class="text-xs text-slate-400 text-center mt-2">Lanjut ke checkout — isi User ID, pilih QRIS / DANA / GoPay / OVO, bayar, diamond terkirim otomatis.</p></section>';
+  }
+  return h;
+}
+
+function renderNotFound(msg) {
+  return '<section class="mt-4 md:mt-6">' + emptyState("search-x", "Game tidak ditemukan", msg || "Game tidak ditemukan atau sedang tidak aktif.", "Lihat Semua Game", "go-search") + "</section>";
+}
+
+/* ---------- Router ---------- */
+const viewEl = document.getElementById("view");
+let currentRoute = "";
+
+function setActiveNav(route) {
+  document.querySelectorAll(".bottom-nav").forEach(function (a) {
+    const on = (route === "home" && a.dataset.nav === "home") || (route === "search" && a.dataset.nav === "search") || (route === "status" && a.dataset.nav === "status");
+    a.classList.toggle("text-sky-300", on);
+    a.classList.toggle("text-slate-400", !on);
+  });
+  document.querySelectorAll(".nav-link").forEach(function (a) {
+    const on = (route === "home" && a.dataset.action === "nav-home") || (route === "search" && a.dataset.action === "nav-search");
+    a.classList.toggle("text-white", on);
+    a.classList.toggle("font-semibold", on);
+  });
+}
+
+async function route() {
+  if (typeof clearRouteTimers === "function") clearRouteTimers();
+  const raw = (location.hash || "#/").replace(/^#/, "");
+  const parts = raw.split("/").filter(function (p) { return p !== ""; });
+  const page = parts[0] || "";
+  const param = parts[1] || "";
+  const query = new URLSearchParams((location.hash.split("?")[1] || ""));
+  if (query.get("q")) currentQuery = query.get("q");
+
+  if (page === "" ) {
+    currentRoute = "home";
+    setActiveNav("home");
+    viewEl.innerHTML = renderHome([], true);
+    refreshIcons();
+    try {
+      const games = await loadGames();
+      viewEl.innerHTML = renderHome(games, false);
+    } catch (e) {
+      viewEl.innerHTML = errorBanner("Tidak bisa memuat katalog. Periksa koneksi lalu coba lagi.");
+    }
+    refreshIcons();
+    bindSearchInputs();
+    return;
+  }
+
+  if (page === "cari") {
+    currentRoute = "search";
+    setActiveNav("search");
+    viewEl.innerHTML = renderSearch([], true);
+    refreshIcons();
+    try {
+      const games = await loadGames();
+      viewEl.innerHTML = renderSearch(games, false);
+    } catch (e) {
+      viewEl.innerHTML = errorBanner("Tidak bisa memuat katalog. Periksa koneksi lalu coba lagi.");
+    }
+    refreshIcons();
+    bindSearchInputs();
+    return;
+  }
+
+  if (page === "game") {
+    currentRoute = "detail";
+    setActiveNav("");
+    selectedNominal = null;
+    try {
+      const games = await loadGames();
+      const game = games.find(function (g) { return g.slug === param; });
+      if (!game) {
+        viewEl.innerHTML = renderNotFound("Game “" + param + "” tidak ditemukan atau sedang tidak aktif.");
+        refreshIcons();
+        return;
+      }
+      viewEl.innerHTML = renderDetail(game, [], true);
+      refreshIcons();
+      const nominals = await loadNominals(game.slug);
+      viewEl.innerHTML = renderDetail(game, nominals, false);
+    } catch (e) {
+      viewEl.innerHTML = errorBanner("Tidak bisa memuat detail game. Periksa koneksi lalu coba lagi.");
+    }
+    refreshIcons();
+    return;
+  }
+
+  if (page === "checkout" || page === "bayar" || page === "status" || page === "order") {
+    currentRoute = page === "checkout" ? "checkout" : "status";
+    setActiveNav(currentRoute);
+    if (typeof routeModule2 === "function") { routeModule2(page, parts); return; }
+    viewEl.innerHTML = '<p class="text-sm text-slate-400 mt-6">Memuat…</p>';
+    setTimeout(route, 150);
+    return;
+  }
+
+  currentRoute = "home";
+  viewEl.innerHTML = renderNotFound("Halaman tidak ditemukan.");
+  refreshIcons();
+}
+
+/* ---------- Event binding ---------- */
+function bindSearchInputs() {
+  const desktop = document.getElementById("search-desktop");
+  if (desktop) {
+    desktop.value = currentQuery;
+    desktop.oninput = function () {
+      currentQuery = desktop.value;
+      if (currentQuery.trim().length >= 2) {
+        location.hash = "#/cari?q=" + encodeURIComponent(currentQuery.trim());
+      }
+    };
+    desktop.onkeydown = function (e) {
+      if (e.key === "Enter" && currentQuery.trim().length >= 2) location.hash = "#/cari?q=" + encodeURIComponent(currentQuery.trim());
+    };
+  }
+  const mobile = document.getElementById("search-mobile");
+  if (mobile) {
+    mobile.oninput = function () {
+      currentQuery = mobile.value;
+      if (currentQuery.trim().length >= 2) location.hash = "#/cari?q=" + encodeURIComponent(currentQuery.trim());
+    };
+  }
+  const page = document.getElementById("search-page");
+  if (page) {
+    page.oninput = function () {
+      currentQuery = page.value;
+      const games = gamesCache || [];
+      const section = page.closest("section").parentElement.querySelectorAll("section")[1];
+      if (section) {
+        const list = filteredGames(games);
+        if (list.length === 0) {
+          section.innerHTML = emptyState("search-x", "Game tidak ditemukan", "Tidak ada game yang cocok dengan pencarian" + (currentQuery ? " “" + currentQuery + "”" : "") + ".", "Tampilkan Semua Game", "reset-search");
+        } else {
+          section.innerHTML = '<p class="text-sm text-slate-400 mb-3"><span class="text-white font-semibold tabular-nums">' + list.length + "</span> game ditemukan</p>" +
+            '<div class="grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4">' + list.map(gameCard).join("") + "</div>";
+        }
+        refreshIcons();
+      }
+    };
+  }
+}
+
+/* Cover game gagal dimuat (file hilang/rusak) -> hapus img, ubin warna + huruf awal tampil. */
+document.addEventListener("error", function (e) {
+  const t = e.target;
+  if (t && t.tagName === "IMG" && t.dataset.cover === "1") { t.remove(); }
+}, true);
+
+document.addEventListener("click", function (e) {
+  const t = e.target.closest("[data-action]");
+  if (!t) return;
+  const action = t.dataset.action;
+  if (action === "retry-load") {
+    gamesCache = null;
+    gamesError = null;
+    route();
+  } else if (action === "reset-search") {
+    currentQuery = "";
+    currentCategory = "Semua";
+    route();
+  } else if (action === "go-search") {
+    location.hash = "#/cari";
+  } else if (action === "filter-category") {
+    currentCategory = t.dataset.category;
+    route();
+  } else if (action === "select-nominal") {
+    selectedNominal = Number(t.dataset.index);
+    const cards = document.querySelectorAll('[data-action="select-nominal"]');
+    cards.forEach(function (c, i) {
+      const on = i === selectedNominal;
+      c.classList.toggle("border-[#2E7CF6]", on);
+      c.classList.toggle("bg-[#2E7CF6]/10", on);
+      c.classList.toggle("border-slate-700", !on);
+      c.classList.toggle("bg-white/5", !on);
+    });
+    const game = (gamesCache || []).find(function (g) { return location.hash.indexOf(g.slug) !== -1; });
+    if (game) {
+      loadNominals(game.slug).then(function (nominals) {
+        viewEl.innerHTML = renderDetail(game, nominals, false);
+        refreshIcons();
+      });
+    }
+  } else if (action === "go-checkout") {
+    if (selectedNominal === null || selectedNominal === undefined) {
+      showToast("Pilih nominal dulu ya.", "error");
+      return;
+    }
+    const m = (location.hash || "").match(/#\/game\/([^\/?]+)/);
+    if (!m) { showToast("Game tidak ditemukan.", "error"); return; }
+    location.hash = "#/checkout/" + m[1] + "/" + selectedNominal;
+  } else if (action === "open-wa") {
+    window.open(WA_LINK, "_blank", "noopener");
+  }
+});
+
+window.addEventListener("hashchange", route);
+route();
+refreshIcons();
+</script>
+
+<script>
+"use strict";
+/* ============ MODUL 2: checkout + bayar + status order ============
+   Mode Demo (IS_DEMO true): semua transaksi berjalan lewat mesin simulasi
+   lokal di bawah ini — diberi label "Mode Simulasi" di UI. Tidak ada
+   panggilan ke Duitku/Digiflazz asli sampai merchant aktif & key ada.
+   Mode Live (!IS_DEMO): frontend memanggil /api/* (Vercel Functions);
+   secret hanya dibaca dari env di server, tidak pernah di bundle ini. */
+const PAYMENT_METHODS = [
+  { code: "QRIS", label: "QRIS", hint: "Scan kode QR — semua e-wallet & m-banking" },
+  { code: "DANA", label: "DANA", hint: "Lanjut ke aplikasi DANA" },
+  { code: "GOPAY", label: "GoPay", hint: "Lanjut ke aplikasi GoPay" },
+  { code: "OVO", label: "OVO", hint: "Lanjut ke aplikasi OVO" }
+];
+const ORDER_TTL_MS = 30 * 60 * 1000; /* 30 menit, PRD BAYAR-7 */
+const LS_ORDERS = "langsgames_orders_v1";
+const LS_LAST = "langsgames_last_invoice";
+const LS_DRAFT = "langsgames_draft_";
+
+/* ---------- Timer rute (dibersihkan tiap ganti halaman) ---------- */
+let routeTimers = [];
+function clearRouteTimers() {
+  routeTimers.forEach(function (t) { clearInterval(t); clearTimeout(t); });
+  routeTimers = [];
+}
+function everyMs(fn, ms) { const id = setInterval(fn, ms); routeTimers.push(id); return id; }
+
+/* ---------- Validasi (PRD Bab 7.2) ---------- */
+function validateUserId(game, value) {
+  const v = (value || "").trim();
+  if (!v) return (game.userIdLabel || "User ID") + " wajib diisi.";
+  if (game.pattern) {
+    try {
+      if (!new RegExp(game.pattern).test(v)) return "Format " + (game.userIdLabel || "User ID") + " tidak sesuai. Contoh: " + (game.userIdExample || "") + ".";
+    } catch (e) { /* pola rusak: lolos, server yang memutuskan */ }
+  }
+  return null;
+}
+function validateServer(game, value) {
+  if (!game.needsServer) return null;
+  const v = (value || "").trim();
+  if (!v) return (game.serverLabel || "Server") + " wajib diisi.";
+  if (game.serverPattern) {
+    try {
+      if (!new RegExp(game.serverPattern).test(v)) return "Format " + (game.serverLabel || "Server") + " tidak sesuai. Contoh: 1234.";
+    } catch (e) { /* abaikan */ }
+  }
+  return null;
+}
+function validateWA(value) {
+  const v = (value || "").trim();
+  if (!v) return "Nomor WhatsApp wajib diisi.";
+  if (!/^(\+62|62|0)8[1-9][0-9]{6,11}$/.test(v)) return "Nomor WhatsApp tidak valid. Contoh: 081234567890.";
+  return null;
+}
+function normalizeWA(value) {
+  let v = (value || "").trim().replace(/[\s-]/g, "");
+  if (v.indexOf("+62") === 0) v = "0" + v.slice(3);
+  else if (v.indexOf("62") === 0) v = "0" + v.slice(2);
+  return v;
+}
+
+/* ---------- Penyimpanan order lokal (Mode Demo) ---------- */
+/* Bentuk record sama seperti tabel orders PRD Bab 9.1, supaya migrasi ke
+   Supabase tinggal ganti sumber data. */
+const OrderStore = {
+  readAll: function () {
+    try { const l = JSON.parse(localStorage.getItem(LS_ORDERS) || "[]"); return Array.isArray(l) ? l : []; }
+    catch (e) { return []; }
+  },
+  writeAll: function (list) { try { localStorage.setItem(LS_ORDERS, JSON.stringify(list)); } catch (e) {} },
+  get: function (invoice) {
+    const o = this.readAll().find(function (x) { return x.invoice === invoice; }) || null;
+    if (o) this.expireIfNeeded(o);
+    return o;
+  },
+  expireIfNeeded: function (o) {
+    if (o.status === "pending_payment" && Date.now() > o.expiredAt) {
+      o.status = "expired"; o.updatedAt = Date.now(); this.save(o);
+    }
+  },
+  save: function (order) {
+    const list = this.readAll();
+    const i = list.findIndex(function (x) { return x.invoice === order.invoice; });
+    if (i >= 0) list[i] = order; else list.unshift(order);
+    this.writeAll(list.slice(0, 50));
+    try { localStorage.setItem(LS_LAST, order.invoice); } catch (e) {}
+  },
+  findDuplicate: function (key) {
+    const now = Date.now();
+    return this.readAll().find(function (x) {
+      return x.idemKey === key && x.status === "pending_payment" && (now - x.createdAt) < 5 * 60 * 1000;
+    }) || null;
+  },
+  lastInvoice: function () { try { return localStorage.getItem(LS_LAST) || ""; } catch (e) { return ""; } }
+};
+
+function newInvoice() {
+  const d = new Date();
+  const ymd = "" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+  return "LT-" + ymd + "-" + String(Math.floor(1000 + Math.random() * 9000));
+}
+
+/* ---------- Mesin simulasi (Mode Demo) ----------
+   Meniru alur server: buat order -> bayar -> kirim (mock Digiflazz).
+   Flag tes (bukan fitur pengguna): localStorage langsgames_sim_fail=1
+   memaksa pengiriman gagal; langsgames_sim_balance=low menahan order
+   karena saldo supplier habis. */
+const SimEngine = {
+  simFail: function () { try { return localStorage.getItem("langsgames_sim_fail") === "1"; } catch (e) { return false; } },
+  simLowBalance: function () { try { return localStorage.getItem("langsgames_sim_balance") === "low"; } catch (e) { return false; } },
+  createOrder: function (input) {
+    const idemKey = [input.game.slug, input.nominal.name, input.userId.trim(), normalizeWA(input.wa)].join("|");
+    const dup = OrderStore.findDuplicate(idemKey);
+    if (dup) return { order: dup, duplicate: true };
+    let invoice = newInvoice();
+    while (OrderStore.get(invoice)) invoice = newInvoice();
+    const now = Date.now();
+    const order = {
+      invoice: invoice, gameSlug: input.game.slug, gameName: input.game.name,
+      productName: input.nominal.name, amount: input.nominal.price,
+      costPrice: input.nominal.price, /* simulasi: modal = harga contoh (price list Digiflazz belum ada) */
+      userId: input.userId.trim(), serverId: (input.serverId || "").trim(), wa: normalizeWA(input.wa),
+      method: input.method, status: "pending_payment",
+      qrString: "SIMULATED-QRIS|" + invoice + "|" + input.nominal.price,
+      paymentUrl: null, simulated: true, attempts: 0,
+      digiflazzTrxId: "", digiflazzMessage: "",
+      createdAt: now, updatedAt: now, expiredAt: now + ORDER_TTL_MS,
+      paidAt: null, deliveredAt: null, idemKey: idemKey
+    };
+    OrderStore.save(order);
+    return { order: order, duplicate: false };
+  },
+  pay: function (invoice) {
+    const o = OrderStore.get(invoice);
+    if (!o) return null;
+    if (o.status !== "pending_payment") return o;
+    if (Date.now() > o.expiredAt) { o.status = "expired"; o.updatedAt = Date.now(); OrderStore.save(o); return o; }
+    o.status = "paid"; o.paidAt = Date.now(); o.updatedAt = Date.now();
+    OrderStore.save(o);
+    this.deliver(o.invoice);
+    return o;
+  },
+  deliver: function (invoice) {
+    const self = this;
+    setTimeout(function () {
+      const o = OrderStore.get(invoice);
+      if (!o || o.status !== "paid") return;
+      o.status = "processing"; o.updatedAt = Date.now(); OrderStore.save(o);
+      setTimeout(function () {
+        const o2 = OrderStore.get(invoice);
+        if (!o2 || o2.status !== "processing") return;
+        if (self.simLowBalance()) {
+          o2.digiflazzMessage = "Saldo supplier habis (simulasi) — isi saldo Digiflazz lalu kirim ulang dari panel admin.";
+          o2.updatedAt = Date.now(); OrderStore.save(o2);
+          return;
+        }
+        if (self.simFail()) {
+          o2.status = "failed"; o2.attempts = (o2.attempts || 0) + 1;
+          o2.digiflazzMessage = "Simulasi: Digiflazz menolak — User ID tujuan tidak ditemukan.";
+          o2.updatedAt = Date.now(); OrderStore.save(o2);
+          return;
+        }
+        o2.status = "success";
+        o2.digiflazzTrxId = "SIM-TRX-" + String(Math.floor(100000 + Math.random() * 900000));
+        o2.digiflazzMessage = "Terkirim (simulasi Digiflazz).";
+        o2.deliveredAt = Date.now(); o2.updatedAt = Date.now();
+        OrderStore.save(o2);
+      }, 2500);
+    }, 1500);
+  }
+};
+
+/* ---------- Klien API (Mode Live — Vercel Functions) ---------- */
+async function apiCreateOrder(payload) {
+  const res = await fetch("/api/checkout", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    const msg = (data && (data.error || data.message)) || "Pembayaran tidak bisa dibuat. Coba lagi sebentar lagi.";
+    throw new Error(msg);
+  }
+  return data;
+}
+async function apiGetOrder(invoice) {
+  try {
+    const res = await fetch("/api/orders/" + encodeURIComponent(invoice));
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e) { return null; }
+}
+
+/* ---------- Helper tampilan ---------- */
+function fmtTime(ts) {
+  if (!ts) return "—";
+  return new Date(ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+}
+function fmtDateTime(ts) {
+  if (!ts) return "—";
+  return new Date(ts).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function mmss(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
+function statusMeta(status) {
+  const map = {
+    pending_payment: ["Menunggu Bayar", "bg-amber-500/15 text-amber-400 border-amber-500/30", "bg-amber-400"],
+    paid: ["Terbayar", "bg-sky-500/15 text-sky-400 border-sky-500/30", "bg-sky-400"],
+    processing: ["Diproses", "bg-sky-500/15 text-sky-400 border-sky-500/30", "bg-sky-400"],
+    success: ["Berhasil", "bg-emerald-500/15 text-emerald-400 border-emerald-500/30", "bg-emerald-400"],
+    failed: ["Gagal", "bg-rose-500/15 text-rose-400 border-rose-500/30", "bg-rose-400"],
+    expired: ["Kedaluwarsa", "bg-slate-500/15 text-slate-400 border-slate-500/30", "bg-slate-400"],
+    refunded: ["Refund", "bg-slate-500/15 text-slate-400 border-slate-500/30", "bg-slate-400"]
+  };
+  return map[status] || [status, "bg-slate-500/15 text-slate-400 border-slate-500/30", "bg-slate-400"];
+}
+function statusPill(status) {
+  const m = statusMeta(status);
+  return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ' + m[1] + '"><span class="w-1.5 h-1.5 rounded-full ' + m[2] + '"></span>' + esc(m[0]) + "</span>";
+}
+function waLinkWithInvoice(invoice) {
+  return WA_LINK + "?text=" + encodeURIComponent("Halo admin Langs Games, saya mau tanya order saya. Nomor invoice: " + invoice);
+}
+function copyText(text, msg) {
+  function done() { showToast(msg || "Disalin.", "info"); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+  } else { fallbackCopy(text); done(); }
+}
+function fallbackCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+}
+/* Render QR dari string payload; bila library gagal dimuat, tampilkan string sebagai teks. */
+function renderQR(el, text) {
+  el.innerHTML = "";
+  try {
+    if (window.qrcode) {
+      const qr = qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      const img = document.createElement("img");
+      img.src = qr.createDataURL(6, 8);
+      img.alt = "Kode QRIS";
+      img.className = "w-56 h-56 rounded-xl bg-white p-3 mx-auto block";
+      el.appendChild(img);
+      return true;
+    }
+  } catch (e) { /* jatuh ke fallback teks */ }
+  const p = document.createElement("p");
+  p.className = "font-mono text-xs text-slate-300 break-all bg-white/5 border border-slate-700 rounded-xl p-3";
+  p.textContent = text;
+  el.appendChild(p);
+  return false;
+}
+function fieldError(id, msg) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = msg || "";
+}
+function setInputError(input, hasError) {
+  if (!input) return;
+  input.classList.toggle("border-rose-500", !!hasError);
+  input.classList.toggle("border-slate-700", !hasError);
+}
+</script>
+
+<script>
+"use strict";
+/* ============ MODUL 2 (lanjutan): layar checkout / bayar / status ============ */
+let checkoutMethod = "QRIS";
+let statusInvoice = "";
+
+function normalizeOrder(o) {
+  if (!o) return null;
+  const t = function (v) { return v ? new Date(v).getTime() : null; };
+  return {
+    invoice: o.invoice || o.invoice_number || "",
+    gameSlug: o.gameSlug || o.game_slug || "",
+    gameName: o.game || o.gameName || o.game_name || "",
+    productName: o.product || o.productName || o.product_name || "",
+    amount: o.amount || 0,
+    userId: o.userId || o.user_id_game || "",
+    serverId: o.serverId || o.server_id || "",
+    wa: o.wa || o.wa_number || "",
+    method: o.method || o.payment_method || "QRIS",
+    status: o.status || "pending_payment",
+    qrString: o.qrString || o.qr_string || "",
+    paymentUrl: o.paymentUrl || o.payment_url || null,
+    simulated: !!o.simulated,
+    digiflazzTrxId: o.digiflazzTrxId || o.digiflazz_trx_id || "",
+    digiflazzMessage: o.digiflazzMessage || o.digiflazz_message || "",
+    createdAt: t(o.createdAt || o.created_at) || Date.now(),
+    updatedAt: t(o.updatedAt || o.updated_at) || Date.now(),
+    paidAt: t(o.paidAt || o.paid_at),
+    deliveredAt: t(o.deliveredAt || o.delivered_at),
+    expiredAt: t(o.expiredAt || o.expired_at) || (Date.now() + ORDER_TTL_MS)
+  };
+}
+function methodLabel(code) {
+  const m = PAYMENT_METHODS.find(function (x) { return x.code === code; });
+  return m ? m.label : code;
+}
+function simBadge() {
+  return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Mode Simulasi — bukan transaksi asli</span>';
+}
+
+/* ---------- Checkout ---------- */
+function skeletonCheckout() {
+  return '<section class="mt-4 md:mt-6"><div class="h-8 w-56 rounded animate-pulse bg-white/5"></div>' +
+    '<div class="glass rounded-2xl p-4 md:p-6 mt-4"><div class="h-[68px] rounded-xl animate-pulse bg-white/5"></div>' +
+    '<div class="h-11 mt-4 rounded-xl animate-pulse bg-white/5"></div><div class="h-11 mt-3 rounded-xl animate-pulse bg-white/5"></div>' +
+    '<div class="h-11 mt-3 rounded-xl animate-pulse bg-white/5"></div></div></section>';
+}
+function renderCheckout(game, nominal) {
+  const numeric = (game.pattern || "").indexOf("\\d") === 1;
+  const needServer = !!game.needsServer;
+  let h = '<section class="mt-4 md:mt-6">';
+  h += '<a href="#/game/' + esc(game.slug) + '" data-action="back-game" class="inline-flex items-center gap-1.5 h-11 px-3 -ml-3 rounded-xl text-sm font-medium text-sky-300 hover:bg-white/5"><i data-lucide="arrow-left" class="w-[18px] h-[18px]"></i>Kembali ke ' + esc(game.name) + "</a>";
+  h += '<h1 class="text-2xl font-bold tracking-tight text-white mt-1">Checkout</h1>';
+  if (IS_DEMO) h += '<p class="mt-2">' + simBadge() + "</p>";
+  h += "</section>";
+  /* Ringkasan order */
+  h += '<section class="glass rounded-2xl p-4 md:p-6 mt-4 flex gap-4 items-center">';
+  h += '<div class="w-16 h-16 shrink-0 rounded-xl overflow-hidden relative flex items-center justify-center" style="background-color:' + game.color + '"><span class="text-2xl font-extrabold text-white/95">' + esc(game.initial) + '</span>' + coverImg(game, "absolute inset-0 w-full h-full object-cover") + '</div>';
+  h += '<div class="min-w-0 flex-1"><p class="text-base font-semibold text-white">' + esc(game.name) + '</p><p class="text-sm text-slate-300">' + esc(nominal.name) + '</p></div>';
+  h += '<p class="text-lg font-bold text-white tabular-nums whitespace-nowrap">' + rp(nominal.price) + "</p>";
+  h += "</section>";
+  /* Form */
+  h += '<section class="glass rounded-2xl p-4 md:p-6 mt-4"><form id="checkout-form" novalidate>';
+  h += '<div id="checkout-error" class="hidden mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300" role="alert"></div>';
+  h += '<div><label for="f-userid" class="text-xs font-semibold text-slate-300">' + esc(game.userIdLabel || "User ID") + ' <span class="text-rose-400">*</span></label>' +
+    '<input id="f-userid" type="text" autocomplete="off" inputmode="' + (numeric ? "numeric" : "text") + '" placeholder="' + esc(game.userIdExample || "") + '"' +
+    ' class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6] focus:ring-offset-1 focus:ring-offset-[#050B1E] rounded-xl text-sm text-white placeholder:text-slate-500 font-mono">' +
+    '<p class="text-xs text-slate-400 mt-1.5">' + esc(game.userIdHelp || "") + '</p>' +
+    '<p id="err-userid" class="text-xs text-rose-400 mt-1 min-h-[1rem]"></p></div>';
+  if (needServer) {
+    h += '<div class="mt-2"><label for="f-server" class="text-xs font-semibold text-slate-300">' + esc(game.serverLabel || "Server") + ' <span class="text-rose-400">*</span></label>';
+    if (game.serverOptions && game.serverOptions.length) {
+      h += '<select id="f-server" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6] rounded-xl text-sm text-white">' +
+        '<option value="" class="bg-[#0B1530]">Pilih server</option>' +
+        game.serverOptions.map(function (s) { return '<option value="' + esc(s) + '" class="bg-[#0B1530]">' + esc(s) + "</option>"; }).join("") + "</select>";
+    } else {
+      h += '<input id="f-server" type="text" autocomplete="off" inputmode="numeric" placeholder="Contoh: 1234"' +
+        ' class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6] focus:ring-offset-1 focus:ring-offset-[#050B1E] rounded-xl text-sm text-white placeholder:text-slate-500 font-mono">';
+    }
+    h += '<p class="text-xs text-slate-400 mt-1.5">' + esc(game.serverNote || "") + '</p><p id="err-server" class="text-xs text-rose-400 mt-1 min-h-[1rem]"></p></div>';
+  }
+  h += '<div class="mt-2"><label for="f-wa" class="text-xs font-semibold text-slate-300">Nomor WhatsApp <span class="text-rose-400">*</span></label>' +
+    '<div class="mt-1.5 flex items-stretch"><span class="inline-flex items-center px-3 h-11 bg-white/5 border border-r-0 border-slate-700 rounded-l-xl text-sm text-slate-400">+62</span>' +
+    '<input id="f-wa" type="tel" autocomplete="tel" inputmode="numeric" placeholder="81234567890"' +
+    ' class="flex-1 min-w-0 h-11 px-3 bg-white/5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6] focus:ring-offset-1 focus:ring-offset-[#050B1E] rounded-r-xl text-sm text-white placeholder:text-slate-500 font-mono"></div>' +
+    '<p class="text-xs text-slate-400 mt-1.5">Dipakai untuk konfirmasi bila ada kendala. Diawali 08, contoh: 081234567890.</p>' +
+    '<p id="err-wa" class="text-xs text-rose-400 mt-1 min-h-[1rem]"></p></div>';
+  h += '<div class="mt-4"><p class="text-xs font-semibold text-slate-300">Metode Pembayaran <span class="text-rose-400">*</span></p><div class="grid grid-cols-2 gap-3 mt-2" role="radiogroup" aria-label="Metode pembayaran">';
+  PAYMENT_METHODS.forEach(function (m) {
+    const sel = m.code === checkoutMethod;
+    h += '<button type="button" role="radio" aria-checked="' + (sel ? "true" : "false") + '" data-action="method-select" data-method="' + m.code + '"' +
+      ' class="method-card min-h-[44px] rounded-xl border p-3 text-left transition-[transform,border-color] duration-150 ' +
+      (sel ? "border-[#2E7CF6] bg-[#2E7CF6]/10 shadow-[0_0_0_1px_rgba(46,124,246,0.6),0_0_16px_rgba(46,124,246,0.35)]" : "border-slate-700 bg-white/5 hover:bg-white/10") + '">' +
+      '<span class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border-2 ' + (sel ? "border-[#2E7CF6] bg-[#2E7CF6]" : "border-slate-500") + ' inline-flex items-center justify-center">' + (sel ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : "") + '</span>' +
+      '<span class="text-sm font-semibold text-white">' + esc(m.label) + '</span></span>' +
+      '<span class="block text-xs text-slate-400 mt-1.5">' + esc(m.hint) + "</span></button>";
+  });
+  h += '</div><p id="err-method" class="text-xs text-rose-400 mt-1 min-h-[1rem]"></p></div>';
+  h += '<div class="border-t border-slate-400/15 mt-4 pt-4 flex items-center justify-between gap-3">' +
+    '<span class="text-sm text-slate-300">Total bayar</span>' +
+    '<span class="text-xl font-bold text-white tabular-nums">' + rp(nominal.price) + "</span></div>" +
+    '<p class="text-xs text-slate-400 mt-1">Tidak ada biaya tambahan yang disembunyikan.</p>';
+  h += '<button type="submit" id="btn-pay" class="mt-5 w-full h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] active:scale-[0.98] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-[transform,colors] duration-150">' +
+    '<i data-lucide="shopping-cart" class="w-[18px] h-[18px]"></i>Bayar Sekarang</button>';
+  if (IS_DEMO) h += '<p class="text-xs text-slate-400 text-center mt-2">Mode Simulasi — pembayaran tidak memakai uang asli. Duitku masih dalam proses pendaftaran.</p>';
+  h += "</form></section>";
+  return h;
+}
+function bindCheckout(game, nominal) {
+  checkoutMethod = "QRIS";
+  const form = document.getElementById("checkout-form");
+  const uidInput = document.getElementById("f-userid");
+  const srvInput = document.getElementById("f-server");
+  const waInput = document.getElementById("f-wa");
+  const errBox = document.getElementById("checkout-error");
+  const btn = document.getElementById("btn-pay");
+  /* Pulihkan draf bila ada */
+  let draft = {};
+  try { draft = JSON.parse(localStorage.getItem(LS_DRAFT + game.slug) || "{}"); } catch (e) {}
+  if (draft.userId && uidInput) uidInput.value = draft.userId;
+  if (draft.serverId && srvInput) srvInput.value = draft.serverId;
+  if (draft.wa && waInput) waInput.value = draft.wa;
+  if (draft.method && PAYMENT_METHODS.some(function (m) { return m.code === draft.method; })) checkoutMethod = draft.method;
+  function saveDraft() {
+    try {
+      localStorage.setItem(LS_DRAFT + game.slug, JSON.stringify({
+        userId: uidInput ? uidInput.value : "",
+        serverId: srvInput ? srvInput.value : "",
+        wa: waInput ? waInput.value : "",
+        method: checkoutMethod
+      }));
+    } catch (e) {}
+  }
+  function validateAll(showErrors) {
+    const errs = {};
+    const e1 = validateUserId(game, uidInput ? uidInput.value : "");
+    if (e1) errs.userId = e1;
+    const e2 = validateServer(game, srvInput ? srvInput.value : "");
+    if (e2) errs.server = e2;
+    const waRaw = waInput ? waInput.value.replace(/[\s-]/g, "") : "";
+    const waFull = waRaw.charAt(0) === "0" ? waRaw : "0" + waRaw;
+    const e3 = validateWA(waFull);
+    if (e3) errs.wa = e3;
+    if (showErrors) {
+      fieldError("err-userid", errs.userId || "");
+      fieldError("err-server", errs.server || "");
+      fieldError("err-wa", errs.wa || "");
+      setInputError(uidInput, !!errs.userId);
+      setInputError(srvInput, !!errs.server);
+      setInputError(waInput, !!errs.wa);
+    }
+    return errs;
+  }
+  if (uidInput) uidInput.addEventListener("input", function () { saveDraft(); validateAll(false); fieldError("err-userid", ""); setInputError(uidInput, false); });
+  if (srvInput) srvInput.addEventListener("input", function () { saveDraft(); fieldError("err-server", ""); setInputError(srvInput, false); });
+  if (srvInput) srvInput.addEventListener("change", function () { saveDraft(); fieldError("err-server", ""); setInputError(srvInput, false); });
+  if (waInput) waInput.addEventListener("input", function () {
+    if (waInput.value.charAt(0) === "0") waInput.value = waInput.value.slice(1);
+    saveDraft(); fieldError("err-wa", ""); setInputError(waInput, false);
+  });
+  document.querySelectorAll(".method-card").forEach(function (card) {
+    card.addEventListener("click", function () {
+      checkoutMethod = card.dataset.method;
+      saveDraft();
+      document.querySelectorAll(".method-card").forEach(function (c) {
+        const on = c.dataset.method === checkoutMethod;
+        c.classList.toggle("border-[#2E7CF6]", on);
+        c.classList.toggle("bg-[#2E7CF6]/10", on);
+        c.classList.toggle("border-slate-700", !on);
+        c.classList.toggle("bg-white/5", !on);
+        c.setAttribute("aria-checked", on ? "true" : "false");
+        const dot = c.querySelector(".rounded-full.border-2");
+        if (dot) {
+          dot.classList.toggle("border-[#2E7CF6]", on);
+          dot.classList.toggle("bg-[#2E7CF6]", on);
+          dot.classList.toggle("border-slate-500", !on);
+          dot.innerHTML = on ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : "";
+        }
+      });
+    });
+  });
+  form.addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    const errs = validateAll(true);
+    if (errs.userId || errs.server || errs.wa) {
+      errBox.textContent = "Periksa lagi isian yang ditandai merah di atas.";
+      errBox.classList.remove("hidden");
+      const first = errs.userId ? uidInput : (errs.server ? srvInput : waInput);
+      if (first) first.focus();
+      return;
+    }
+    errBox.classList.add("hidden");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>Memproses…';
+    const userId = uidInput.value.trim();
+    const serverId = srvInput ? srvInput.value.trim() : "";
+    const waRaw = waInput.value.replace(/[\s-]/g, "");
+    const waFull = waRaw.charAt(0) === "0" ? waRaw : "0" + waRaw;
+    try {
+      let invoice = "";
+      if (IS_DEMO) {
+        const res = SimEngine.createOrder({ game: game, nominal: nominal, userId: userId, serverId: serverId, wa: waFull, method: checkoutMethod });
+        invoice = res.order.invoice;
+        try { localStorage.removeItem(LS_DRAFT + game.slug); } catch (e) {}
+      } else {
+        const data = await apiCreateOrder({
+          game_slug: game.slug,
+          product_id: nominal.id || (game.slug + "-" + nominal.name),
+          user_id_game: userId, server_id: serverId,
+          wa_number: waFull, payment_method: checkoutMethod
+        });
+        invoice = data.invoice;
+      }
+      location.hash = "#/bayar/" + invoice;
+    } catch (e) {
+      errBox.textContent = e.message || "Pembayaran tidak bisa dibuat. Coba lagi atau hubungi admin.";
+      errBox.classList.remove("hidden");
+      btn.disabled = false;
+      btn.innerHTML = '<i data-lucide="shopping-cart" class="w-[18px] h-[18px]"></i>Bayar Sekarang';
+      refreshIcons();
+    }
+  });
+}
+async function renderCheckoutRoute(slug, nominalIdx) {
+  viewEl.innerHTML = skeletonCheckout();
+  refreshIcons();
+  try {
+    const games = await loadGames();
+    const game = games.find(function (g) { return g.slug === slug; });
+    if (!game) {
+      viewEl.innerHTML = renderNotFound("Game “" + slug + "” tidak ditemukan atau sedang tidak aktif.");
+      refreshIcons(); return;
+    }
+    const nominals = await loadNominals(game.slug);
+    const nominal = nominals[nominalIdx];
+    if (!nominal) {
+      viewEl.innerHTML = renderNotFound("Nominal tidak ditemukan untuk game ini.");
+      refreshIcons(); return;
+    }
+    viewEl.innerHTML = renderCheckout(game, nominal);
+    refreshIcons();
+    bindCheckout(game, nominal);
+  } catch (e) {
+    viewEl.innerHTML = errorBanner("Tidak bisa memuat checkout. Periksa koneksi lalu coba lagi.");
+    refreshIcons();
+  }
+}
+
+/* ---------- Bayar ---------- */
+function renderPay(order) {
+  const m = methodLabel(order.method);
+  const left = order.expiredAt - Date.now();
+  let h = '<section class="mt-4 md:mt-6">';
+  h += '<a href="#/status/' + esc(order.invoice) + '" data-action="go-status" data-invoice="' + esc(order.invoice) + '" class="inline-flex items-center gap-1.5 h-11 px-3 -ml-3 rounded-xl text-sm font-medium text-sky-300 hover:bg-white/5"><i data-lucide="receipt-text" class="w-[18px] h-[18px]"></i>Lihat Status Order</a>';
+  h += '<h1 class="text-2xl font-bold tracking-tight text-white mt-1">Pembayaran</h1>';
+  if (order.simulated) h += '<p class="mt-2">' + simBadge() + "</p>";
+  h += "</section>";
+  h += '<section class="glass rounded-2xl p-4 md:p-6 mt-4 max-w-lg mx-auto text-center">';
+  h += '<p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-300">Total Bayar</p>';
+  h += '<p class="text-3xl font-bold text-white tabular-nums mt-1">' + rp(order.amount) + '</p>';
+  h += '<button type="button" data-action="copy-amount" data-amount="' + order.amount + '" class="mt-2 h-11 px-4 inline-flex items-center gap-2 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium"><i data-lucide="copy" class="w-4 h-4"></i>Salin Jumlah</button>';
+  h += '<p class="text-sm text-slate-400 mt-4">Bayar sebelum <span id="pay-timer" class="font-mono text-lg text-amber-400 tabular-nums">' + mmss(left) + '</span></p>';
+  if (order.method === "QRIS") {
+    h += '<div id="qr-box" class="mt-4 min-h-[14rem] flex items-center justify-center"><div class="w-56 h-56 rounded-xl animate-pulse bg-white/5"></div></div>';
+    h += '<p class="text-sm text-slate-300 mt-3">Scan kode QR di atas dengan aplikasi apa saja (DANA, GoPay, OVO, m-banking).</p>';
+  } else {
+    h += '<div class="mt-4 rounded-xl border border-[#2E7CF6]/35 bg-white/5 p-4"><i data-lucide="wallet" class="w-8 h-8 text-sky-400 mx-auto"></i>' +
+      '<p class="text-sm font-semibold text-white mt-2">Lanjutkan pembayaran di aplikasi ' + esc(m) + '</p>' +
+      '<p class="text-xs text-slate-400 mt-1">Pastikan jumlah yang dibayar sama persis: <span class="text-white font-semibold tabular-nums">' + rp(order.amount) + '</span>.</p></div>';
+    if (order.paymentUrl) {
+      h += '<a href="' + esc(order.paymentUrl) + '" target="_blank" rel="noopener" class="mt-4 h-11 px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold">Buka ' + esc(m) + '</a>';
+    } else if (order.simulated) {
+      h += '<p class="text-xs text-slate-400 mt-3">Tautan aplikasi ' + esc(m) + ' muncul setelah Duitku aktif. Untuk simulasi, tekan tombol di bawah.</p>';
+    }
+  }
+  h += '<p class="text-xs text-slate-400 mt-4">Nomor invoice: <span class="font-mono text-sky-300">' + esc(order.invoice) + '</span> ' +
+    '<button type="button" data-action="copy-invoice" data-invoice="' + esc(order.invoice) + '" class="text-sky-300 underline underline-offset-2">Salin</button></p>';
+  h += "</section>";
+  h += '<section class="mt-4 max-w-lg mx-auto flex flex-col gap-3">';
+  if (IS_DEMO || order.simulated) {
+    h += '<button type="button" data-action="pay-simulate" data-invoice="' + esc(order.invoice) + '" class="w-full h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] active:scale-[0.98] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-[transform,colors] duration-150"><i data-lucide="check-circle-2" class="w-[18px] h-[18px]"></i>Saya Sudah Bayar (Simulasi)</button>';
+  } else {
+    h += '<button type="button" data-action="check-paid" data-invoice="' + esc(order.invoice) + '" class="w-full h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] active:scale-[0.98] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-[transform,colors] duration-150"><i data-lucide="refresh-cw" class="w-[18px] h-[18px]"></i>Cek Status Pembayaran</button>';
+  }
+  h += '<a href="#/status/' + esc(order.invoice) + '" data-action="go-status" data-invoice="' + esc(order.invoice) + '" class="h-11 px-5 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium inline-flex items-center justify-center gap-2">Lihat Status Order</a>';
+  h += "</section>";
+  return h;
+}
+function renderExpired(invoice) {
+  return '<section class="mt-4 md:mt-6">' + emptyState("clock", "Pembayaran kedaluwarsa", "Order " + invoice + " tidak dibayar dalam 30 menit. Silakan buat order baru.", "Buat Order Baru", "new-order") + "</section>";
+}
+async function renderPayRoute(invoice) {
+  if (!invoice) {
+    viewEl.innerHTML = '<section class="mt-4 md:mt-6">' + emptyState("receipt-text", "Pesanan tidak ditemukan", "Nomor invoice tidak ada. Periksa kembali tautan yang kamu buka.", "Lihat Semua Game", "new-order") + "</section>";
+    refreshIcons(); return;
+  }
+  viewEl.innerHTML = '<section class="mt-4 md:mt-6"><div class="glass rounded-2xl p-6 max-w-lg mx-auto"><div class="h-8 w-48 rounded animate-pulse bg-white/5 mx-auto"></div><div class="w-56 h-56 rounded-xl animate-pulse bg-white/5 mx-auto mt-4"></div></div></section>';
+  refreshIcons();
+  let raw = IS_DEMO ? OrderStore.get(invoice) : await apiGetOrder(invoice);
+  const order = normalizeOrder(raw);
+  if (!order) {
+    viewEl.innerHTML = '<section class="mt-4 md:mt-6">' + emptyState("receipt-text", "Pesanan tidak ditemukan", "Nomor invoice " + invoice + " tidak ditemukan.", "Lihat Semua Game", "new-order") + "</section>";
+    refreshIcons(); return;
+  }
+  if (order.status !== "pending_payment") { location.hash = "#/status/" + invoice; return; }
+  if (Date.now() > order.expiredAt) {
+    if (IS_DEMO) OrderStore.expireIfNeeded(OrderStore.get(invoice) || order);
+    viewEl.innerHTML = renderExpired(invoice);
+    refreshIcons(); return;
+  }
+  viewEl.innerHTML = renderPay(order);
+  refreshIcons();
+  if (order.method === "QRIS") renderQR(document.getElementById("qr-box"), order.qrString || order.invoice);
+  const tick = function () {
+    const el = document.getElementById("pay-timer");
+    if (!el) return;
+    const left = order.expiredAt - Date.now();
+    el.textContent = mmss(left);
+    if (left < 60000) { el.classList.remove("text-amber-400"); el.classList.add("text-rose-400"); }
+    if (left <= 0) route();
+  };
+  tick();
+  everyMs(tick, 1000);
+}
+
+/* ---------- Status order ---------- */
+function timelineSteps(order) {
+  const s = order.status;
+  const base = [
+    { label: "Menunggu Pembayaran", state: "todo", time: order.createdAt, note: "" },
+    { label: "Terbayar", state: "todo", time: order.paidAt, note: "" },
+    { label: "Diproses", state: "todo", time: null, note: "" },
+    { label: "Berhasil", state: "todo", time: order.deliveredAt, note: "" }
+  ];
+  if (s === "pending_payment") { base[0].state = "active"; return base; }
+  if (s === "expired") { base[0].state = "failed"; base[0].note = "Pembayaran kedaluwarsa (30 menit)"; return base; }
+  base[0].state = "done";
+  if (s === "failed") {
+    base[1].state = "done";
+    base[2].state = "failed"; base[2].note = order.digiflazzMessage || "Pengiriman gagal"; base[2].time = order.updatedAt;
+    return base;
+  }
+  base[1].state = "done";
+  if (s === "success") { base[2].state = "done"; base[2].time = order.paidAt; base[3].state = "done"; return base; }
+  base[2].state = "active"; base[2].time = order.paidAt;
+  return base;
+}
+function timelineHTML(order) {
+  const steps = timelineSteps(order);
+  let h = '<ol class="relative space-y-6" aria-live="polite">';
+  steps.forEach(function (st, i) {
+    const dot = st.state === "done" ? "bg-emerald-500" : (st.state === "active" ? "bg-[#2E7CF6] ring-4 ring-[#2E7CF6]/25 animate-pulse" : (st.state === "failed" ? "bg-rose-500" : "bg-slate-700"));
+    const line = i < steps.length - 1 ? '<span class="absolute left-[5px] top-4 bottom-[-24px] w-[2px] ' + (st.state === "done" ? "bg-emerald-500/40" : "bg-slate-700") + '"></span>' : "";
+    h += '<li class="relative pl-8">' + line +
+      '<span class="absolute left-0 top-1 w-3 h-3 rounded-full ' + dot + '"></span>' +
+      '<p class="text-sm font-semibold ' + (st.state === "todo" ? "text-slate-400" : "text-white") + '">' + esc(st.label) + "</p>" +
+      (st.time ? '<p class="text-xs text-slate-400 tabular-nums mt-0.5">' + esc(fmtDateTime(st.time)) + "</p>" : "") +
+      (st.note ? '<p class="text-xs text-rose-300 mt-0.5">' + esc(st.note) + "</p>" : "") +
+      "</li>";
+  });
+  return h + "</ol>";
+}
+function renderStatus(order) {
+  const longProcessing = order.status === "processing" && (Date.now() - (order.paidAt || order.createdAt)) > 15 * 60 * 1000;
+  let h = '<section class="mt-4 md:mt-6">';
+  h += '<h1 class="text-2xl font-bold tracking-tight text-white">Status Order</h1>';
+  h += '<p class="text-sm text-slate-400 mt-1">Nomor invoice: <span class="font-mono text-sky-300">' + esc(order.invoice) + '</span> ' +
+    '<button type="button" data-action="copy-invoice" data-invoice="' + esc(order.invoice) + '" class="text-sky-300 underline underline-offset-2 text-sm">Salin</button></p>';
+  if (order.simulated) h += '<p class="mt-2">' + simBadge() + "</p>";
+  h += "</section>";
+  h += '<section class="glass rounded-2xl p-4 md:p-6 mt-4" aria-live="polite">';
+  h += '<div class="flex items-center justify-between gap-3 flex-wrap"><h2 class="text-lg font-semibold text-white">Progres Pengiriman</h2>' + statusPill(order.status) + "</div>";
+  h += '<div class="mt-5">' + timelineHTML(order) + "</div>";
+  if (order.status === "failed" && order.digiflazzMessage) {
+    h += '<p class="text-sm text-rose-300 mt-5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3">' + esc(order.digiflazzMessage) + " Uang kamu tidak hilang — admin menindaklanjuti manual. Hubungi admin lewat WhatsApp di bawah.</p>";
+  }
+  if (longProcessing) {
+    h += '<p class="text-sm text-amber-300 mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">Pengiriman sedang diproses lebih lama dari biasanya. Hubungi admin bila lebih dari 1 jam.</p>';
+  }
+  h += "</section>";
+  h += '<section class="glass rounded-2xl p-4 md:p-6 mt-4"><h2 class="text-lg font-semibold text-white">Detail Order</h2>';
+  h += '<dl class="mt-3 space-y-2 text-sm">';
+  const row = function (k, v) { return '<div class="flex items-center justify-between gap-3"><dt class="text-slate-400">' + k + '</dt><dd class="text-white font-medium text-right">' + v + "</dd></div>"; };
+  h += row("Game", esc(order.gameName || order.gameSlug));
+  h += row("Produk", esc(order.productName));
+  h += row("User ID tujuan", '<span class="font-mono">' + esc(order.userId) + (order.serverId ? " (" + esc(order.serverId) + ")" : "") + "</span>");
+  h += row("Metode bayar", esc(methodLabel(order.method)));
+  h += row("Total bayar", '<span class="tabular-nums">' + rp(order.amount) + "</span>");
+  h += row("Dibuat", esc(fmtDateTime(order.createdAt)));
+  if (order.paidAt) h += row("Terbayar", esc(fmtDateTime(order.paidAt)));
+  if (order.deliveredAt) h += row("Terkirim", esc(fmtDateTime(order.deliveredAt)));
+  if (order.digiflazzTrxId) h += row("ID Transaksi Supplier", '<span class="font-mono">' + esc(order.digiflazzTrxId) + "</span>");
+  h += "</dl></section>";
+  h += '<section class="mt-4 flex flex-col gap-3">';
+  if (order.status === "pending_payment") {
+    h += '<a href="#/bayar/' + esc(order.invoice) + '" data-action="go-pay" data-invoice="' + esc(order.invoice) + '" class="h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold inline-flex items-center justify-center gap-2">Lanjutkan Pembayaran</a>';
+  }
+  if (order.status === "expired" || order.status === "failed") {
+    h += '<a href="#/cari" data-action="new-order" class="h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold inline-flex items-center justify-center gap-2">Buat Order Baru</a>';
+  }
+  h += '<a href="' + waLinkWithInvoice(order.invoice) + '" target="_blank" rel="noopener" data-action="open-wa" class="h-11 px-5 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium inline-flex items-center justify-center gap-2"><i data-lucide="message-circle" class="w-[18px] h-[18px]"></i>Hubungi Admin (WA)</a>';
+  h += "</section>";
+  return h;
+}
+async function renderStatusRoute(invoice) {
+  statusInvoice = invoice;
+  viewEl.innerHTML = '<section class="mt-4 md:mt-6"><div class="glass rounded-2xl p-4 md:p-6"><div class="h-8 w-48 rounded animate-pulse bg-white/5"></div><div class="mt-5 space-y-6"><div class="h-4 w-2/3 rounded animate-pulse bg-white/5"></div><div class="h-4 w-1/2 rounded animate-pulse bg-white/5"></div><div class="h-4 w-2/3 rounded animate-pulse bg-white/5"></div></div></div></section>';
+  refreshIcons();
+  const load = async function () {
+    const raw = IS_DEMO ? OrderStore.get(invoice) : await apiGetOrder(invoice);
+    return normalizeOrder(raw);
+  };
+  let order = await load();
+  if (!order) {
+    viewEl.innerHTML = '<section class="mt-4 md:mt-6">' + emptyState("receipt-text", "Pesanan tidak ditemukan", "Nomor invoice " + invoice + " tidak ditemukan.", "Buat Order Baru", "new-order") + "</section>";
+    refreshIcons(); return;
+  }
+  viewEl.innerHTML = renderStatus(order);
+  refreshIcons();
+  const terminal = ["success", "failed", "expired", "refunded"].indexOf(order.status) !== -1;
+  if (!terminal) {
+    const interval = IS_DEMO ? 5000 : 10000;
+    everyMs(async function () {
+      if (statusInvoice !== invoice) return;
+      const fresh = await load();
+      if (!fresh) return;
+      if (fresh.status !== order.status || fresh.digiflazzMessage !== order.digiflazzMessage) {
+        order = fresh;
+        viewEl.innerHTML = renderStatus(order);
+        refreshIcons();
+        if (["success", "failed", "expired", "refunded"].indexOf(order.status) !== -1) clearRouteTimers();
+      }
+    }, interval);
+  }
+}
+function renderLastStatus() {
+  const inv = OrderStore.lastInvoice();
+  if (inv) { location.hash = "#/status/" + inv; return; }
+  viewEl.innerHTML = '<section class="mt-4 md:mt-6">' + emptyState("receipt-text", "Belum ada pesanan", "Kamu belum membuat order di perangkat ini. Pesanan terakhir akan muncul di sini setelah kamu checkout.", "Lihat Semua Game", "new-order") + "</section>";
+  refreshIcons();
+}
+function routeModule2(page, parts) {
+  if (page === "checkout") {
+    const slug = parts[1] || "";
+    const idx = parseInt(parts[2] || "0", 10);
+    renderCheckoutRoute(slug, isNaN(idx) ? 0 : idx);
+  } else if (page === "bayar") {
+    renderPayRoute(parts[1] || "");
+  } else if (page === "status" || page === "order") {
+    const inv = parts[1] || "";
+    if (!inv) renderLastStatus(); else renderStatusRoute(inv);
+  }
+}
+
+/* ---------- Aksi Modul 2 (delegasi klik) ---------- */
+document.addEventListener("click", function (e) {
+  const t = e.target.closest("[data-action]");
+  if (!t) return;
+  const action = t.dataset.action;
+  if (action === "pay-simulate") {
+    if (t.disabled) return;
+    t.disabled = true;
+    const inv = t.dataset.invoice;
+    const o = SimEngine.pay(inv);
+    if (!o) { showToast("Pesanan tidak ditemukan.", "error"); t.disabled = false; return; }
+    location.hash = "#/status/" + inv;
+  } else if (action === "copy-invoice") {
+    copyText(t.dataset.invoice, "Nomor invoice disalin.");
+  } else if (action === "copy-amount") {
+    copyText("Rp" + Number(t.dataset.amount).toLocaleString("id-ID"), "Jumlah disalin.");
+  } else if (action === "go-status" || action === "go-pay") {
+    /* navigasi hash biasa — biarkan href bekerja */
+  } else if (action === "new-order") {
+    location.hash = "#/cari";
+  } else if (action === "check-paid") {
+    if (t.disabled) return;
+    t.disabled = true;
+    apiGetOrder(t.dataset.invoice).then(function (o) {
+      const ord = normalizeOrder(o);
+      if (ord && ord.status !== "pending_payment") {
+        location.hash = "#/status/" + t.dataset.invoice;
+      } else {
+        showToast("Pembayaran belum terkonfirmasi. Coba lagi sebentar lagi.", "info");
+        t.disabled = false;
+      }
+    }).catch(function () {
+      showToast("Tidak bisa memeriksa status. Coba lagi.", "error");
+      t.disabled = false;
+    });
+  }
+});
+
+/* Bila halaman dimuat langsung di rute Modul 2, render ulang setelah blok ini siap. */
+if ((location.hash || "").match(/^#\/(checkout|bayar|status|order)(\/|$)/)) { route(); }
+</script>
+</body>
+</html>
