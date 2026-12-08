@@ -10,6 +10,8 @@
 const store = require('./lib/store');
 const duitku = require('./lib/duitku');
 const digiflazz = require('./lib/digiflazz');
+const notify = require('./lib/notify');
+const simulation = require('./lib/simulation');
 
 function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
@@ -43,8 +45,15 @@ async function deliver(order) {
   const costPrice = Number(order.cost_price || order.amount || 0);
 
   if (!digiflazz.isConfigured()) {
-    const sim = digiflazz.simulateTopup(sku, customerNo, refId);
-    return { status: 'success', trxId: sim.data.trx_id, message: sim.message, simulated: true };
+    // Fail-closed: tanpa kredensial Digiflazz, "sukses" simulasi hanya
+    // boleh bila mode simulasi aktif. Bila pembayaran ASLI sudah masuk
+    // sementara supplier belum dikonfigurasi, order DITAHAN (processing)
+    // dengan alasan jujur — jangan pernah menandai sukses palsu.
+    if (simulation.isSimulationEnabled()) {
+      const sim = digiflazz.simulateTopup(sku, customerNo, refId);
+      return { status: 'success', trxId: sim.data.trx_id, message: sim.message, simulated: true };
+    }
+    return { status: 'processing', trxId: null, message: 'Supplier belum dikonfigurasi — pengiriman ditahan.', simulated: false };
   }
 
   try {
@@ -105,12 +114,17 @@ module.exports = async (req, res) => {
         console.error('Callback Duitku ditolak: signature tidak valid untuk ' + merchantOrderId);
         return res.status(403).send('Signature tidak valid.');
       }
-    } else {
+    } else if (simulation.isSimulationEnabled()) {
       // Mode simulasi: terima hanya bila body.simulated === true.
       if (body.simulated !== true && body.simulated !== 'true') {
         console.error('Callback simulasi ditolak: body.simulated bukan true untuk ' + merchantOrderId);
         return res.status(403).send('Signature tidak valid (mode simulasi: kirim simulated: true).');
       }
+    } else {
+      // Fail-closed: Duitku belum dikonfigurasi DAN simulasi mati —
+      // callback tanpa signature tidak boleh mengubah status order apa pun.
+      console.error('Callback ditolak: Duitku belum dikonfigurasi dan mode simulasi nonaktif untuk ' + merchantOrderId);
+      return res.status(503).send('Payment gateway belum dikonfigurasi.');
     }
 
     // --- Cari order ---
@@ -190,6 +204,9 @@ module.exports = async (req, res) => {
         digiflazz_trx_id: result.trxId,
         digiflazz_message: result.message,
       });
+      // Pemicu notifikasi email admin untuk order gagal (PRD A11, OQ-7):
+      // hanya dicatat di audit log sampai layanan email dipilih.
+      await notify.queueEmailNotification(merchantOrderId, 'failed', result.message);
     } else {
       // processing: saldo habis, pending, atau timeout.
       const patch = { status: 'processing', digiflazz_trx_id: result.trxId, digiflazz_message: result.message };

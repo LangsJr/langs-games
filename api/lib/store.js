@@ -12,6 +12,28 @@ function isSupabaseConfigured() {
   return Boolean(SUPABASE_URL && SERVICE_KEY);
 }
 
+// Pola validasi User ID per game (cerminan DEMO_GAMES di frontend,
+// app/public/index.html — HARUS sama persis, karena checkout server-side
+// memvalidasi user_id_game terhadap pola ini, PRD Bab 7.2 BAYAR-2).
+// server_pattern hanya ada untuk game yang Zone/Server ID-nya berformat
+// tetap (Mobile Legends: 4 digit). Di Supabase, pola dibaca dari kolom
+// games.user_id_pattern; server_pattern tidak ada di skema PRD, jadi
+// validasi format server hanya berlaku untuk katalog demo.
+const USER_ID_PATTERNS = {
+  'mobile-legends': { pattern: '^\\d{5,12}$', example: '12345678 (Zone ID: 1234)', server_pattern: '^\\d{4}$' },
+  'free-fire': { pattern: '^\\d{9,11}$', example: '123456789' },
+  'pubg-mobile': { pattern: '^\\d{5,12}$', example: '5123456789' },
+  'genshin-impact': { pattern: '^\\d{9}$', example: '800123456 (Server Asia)' },
+  'honor-of-kings': { pattern: '^\\d{9,11}$', example: '123456789' },
+  'roblox': { pattern: '^[A-Za-z0-9_]{3,20}$', example: 'namaakun123' },
+  'valorant': { pattern: '^.{3,16}#[A-Za-z0-9]{3,5}$', example: 'namakamu#1234' },
+  'blood-strike': { pattern: '^\\d{9,11}$', example: '123456789' },
+  'ragnarok-m': { pattern: '^\\d{5,12}$', example: '123456789' },
+  'arena-of-valor': { pattern: '^\\d{9,11}$', example: '123456789' },
+  'call-of-duty-mobile': { pattern: '^\\d{5,12}$', example: '123456789' },
+  'zenless-zone-zero': { pattern: '^\\d{9,10}$', example: '1300123456 (Server Asia)' },
+};
+
 // --- Katalog contoh (Mode Simulasi) — cerminan DEMO_GAMES Modul 1 ---
 // product_id simulasi: "<slug>-<indeks nominal>", mis. "mobile-legends-0".
 // Harga di sini harga contoh, bukan harga final; admin mengatur harga asli
@@ -65,7 +87,18 @@ const DEMO_GAMES = [
 ];
 
 // Cari produk contoh dari katalog demo. Mengembalikan null bila tidak ada.
+// Produk yang diubah admin (upsertProduct) dibaca dari memProducts dulu,
+// supaya perubahan harga admin berlaku juga untuk checkout mode simulasi.
 function getDemoProductById(productId) {
+  const edited = memProducts.find((p) => p.id === productId);
+  if (edited) {
+    return {
+      id: edited.id, game_id: edited.game_id, game_slug: edited.game_slug,
+      game_name: edited.game_name, name: edited.name, sell_price: edited.sell_price,
+      price: edited.price, digiflazz_sku: edited.digiflazz_sku, is_active: edited.is_active,
+      needs_server: (memGames.find((g) => g.id === edited.game_id) || {}).needs_server || false,
+    };
+  }
   for (const game of DEMO_GAMES) {
     for (let i = 0; i < game.nominals.length; i++) {
       if (game.slug + '-' + i === productId) {
@@ -83,8 +116,11 @@ function getDemoProductById(productId) {
 }
 
 function getDemoGameBySlug(slug) {
+  const edited = memGames.find((x) => x.slug === slug);
+  if (edited) return { id: edited.id, slug: edited.slug, name: edited.name, is_active: edited.is_active, needs_server: edited.needs_server, user_id_pattern: edited.user_id_pattern || '', user_id_example: edited.user_id_example || '', server_pattern: edited.server_pattern || '' };
   const g = DEMO_GAMES.find((x) => x.slug === slug);
-  return g ? { id: 'demo-' + g.slug, slug: g.slug, name: g.name, is_active: true, needs_server: g.needs_server } : null;
+  const p = USER_ID_PATTERNS[slug] || {};
+  return g ? { id: 'demo-' + g.slug, slug: g.slug, name: g.name, is_active: true, needs_server: g.needs_server, user_id_pattern: p.pattern || '', user_id_example: p.example || '', server_pattern: p.server_pattern || '' } : null;
 }
 
 // --- Penyimpanan in-memory (mode simulasi) ---
@@ -293,6 +329,327 @@ async function getGameBySlug(slug) {
   return getDemoGameBySlug(slug);
 }
 
+// --- Data admin in-memory (mode simulasi) ---
+// Cerminan DEMO_GAMES di atas, dalam bentuk skema PRD Bab 9.1 (games +
+// products). Di Supabase, fungsi di bawah memakai tabel yang sama.
+const memGames = DEMO_GAMES.map((g, gi) => ({
+  id: 'demo-' + g.slug,
+  slug: g.slug,
+  name: g.name,
+  publisher: g.name === 'Mobile Legends' ? 'Moonton' : '',
+  logo_url: null,
+  user_id_label: 'User ID',
+  user_id_pattern: (USER_ID_PATTERNS[g.slug] || {}).pattern || '',
+  user_id_example: (USER_ID_PATTERNS[g.slug] || {}).example || '',
+  server_pattern: (USER_ID_PATTERNS[g.slug] || {}).server_pattern || '',
+  user_id_help: '',
+  needs_server: g.needs_server,
+  server_options: null,
+  is_popular: gi < 6,
+  is_active: true,
+  sort_order: gi + 1,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+}));
+const memProducts = [];
+DEMO_GAMES.forEach((g) => {
+  g.nominals.forEach((n, i) => {
+    memProducts.push({
+      id: g.slug + '-' + i,
+      game_id: 'demo-' + g.slug,
+      game_slug: g.slug,
+      game_name: g.name,
+      digiflazz_sku: n.sku,
+      name: n.name,
+      price: n.price, // harga modal contoh (price list Digiflazz belum ada)
+      sell_price: n.price,
+      is_active: true,
+      sort_order: i + 1,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+  });
+});
+const memAudit = []; // array audit_logs (skema PRD Bab 9.1)
+const memSettings = { low_balance_threshold: '100000' }; // Rp, ADMIN-8
+
+function toIso(v) {
+  if (!v) return null;
+  const d = v instanceof Date ? v : new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+// Bentuk order admin: gabungkan kolom skema + nama game/produk (dipakai
+// tabel admin; di Supabase diambil lewat join products/games).
+function adminOrderView(order) {
+  if (!order) return null;
+  return Object.assign({}, order, {
+    id: order.id,
+    invoice_number: order.invoice_number,
+    game_name: order.game_name || null,
+    product_name: order.product_name || null,
+    cost_price: order.cost_price != null ? order.cost_price : null,
+  });
+}
+
+// Daftar order + filter (ADMIN-4). filter: {status, game, from, to, q}.
+// Urutan terbaru di atas. Di Supabase memakai filter REST yang sama.
+async function listOrders(filter) {
+  const f = filter || {};
+  if (isSupabaseConfigured()) {
+    let q = 'orders?select=*,products(name,sell_price,price,digiflazz_sku,games(name,slug))&order=created_at.desc';
+    if (f.status) q += '&status=eq.' + encodeURIComponent(f.status);
+    if (f.from) q += '&created_at=gte.' + encodeURIComponent(toIso(f.from) || f.from);
+    if (f.to) q += '&created_at=lte.' + encodeURIComponent(toIso(f.to) || f.to);
+    if (f.q) q += '&invoice_number=ilike.*' + encodeURIComponent(f.q) + '*';
+    const rows = await sb(q);
+    return (rows || []).map((row) => {
+      if (row.products) {
+        row.product_name = row.products.name;
+        row.cost_price = row.products.price;
+        row.digiflazz_sku = row.digiflazz_sku || row.products.digiflazz_sku;
+        if (row.products.games) {
+          row.game_name = row.products.games.name;
+          row.game_slug = row.products.games.slug;
+        }
+      }
+      if (f.game && row.game_slug !== f.game) return null;
+      return adminOrderView(row);
+    }).filter(Boolean);
+  }
+  let list = Array.from(memOrders.values());
+  if (f.status) list = list.filter((o) => o.status === f.status);
+  if (f.game) list = list.filter((o) => (o.game_slug || o.gameSlug) === f.game);
+  if (f.from) list = list.filter((o) => new Date(o.created_at).getTime() >= new Date(f.from).getTime());
+  if (f.to) list = list.filter((o) => new Date(o.created_at).getTime() <= new Date(f.to).getTime());
+  if (f.q) {
+    const needle = String(f.q).toLowerCase();
+    list = list.filter((o) => String(o.invoice_number || '').toLowerCase().indexOf(needle) !== -1);
+  }
+  list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  return list.map((o) => adminOrderView(Object.assign({}, o, {
+    game_slug: o.game_slug || o.gameSlug,
+    game_name: o.game_name || o.gameName,
+    product_name: o.product_name || o.productName,
+    user_id_game: o.user_id_game || o.userId,
+    wa_number: o.wa_number || o.wa,
+    payment_method: o.payment_method || o.method,
+    digiflazz_trx_id: o.digiflazz_trx_id || o.digiflazzTrxId || null,
+    digiflazz_message: o.digiflazz_message || o.digiflazzMessage || null,
+  })));
+}
+
+// Ambil satu order berdasarkan id ATAU nomor invoice (ADMIN-5).
+async function getOrderById(id) {
+  if (!id) return null;
+  if (isSupabaseConfigured()) {
+    let row = null;
+    const byId = await sb('orders?id=eq.' + encodeURIComponent(id) + '&select=*,products(name,sell_price,price,digiflazz_sku,games(name,slug))');
+    row = (byId && byId[0]) || null;
+    if (!row) row = await getOrderByInvoice(id);
+    if (!row) return null;
+    return adminOrderView(row);
+  }
+  for (const o of memOrders.values()) {
+    if (o.id === id || o.invoice_number === id) {
+      return adminOrderView(Object.assign({}, o, {
+        game_slug: o.game_slug || o.gameSlug,
+        game_name: o.game_name || o.gameName,
+        product_name: o.product_name || o.productName,
+        user_id_game: o.user_id_game || o.userId,
+        wa_number: o.wa_number || o.wa,
+        payment_method: o.payment_method || o.method,
+        digiflazz_trx_id: o.digiflazz_trx_id || o.digiflazzTrxId || null,
+        digiflazz_message: o.digiflazz_message || o.digiflazzMessage || null,
+      }));
+    }
+  }
+  return null;
+}
+
+// Perbarui order berdasarkan id ATAU nomor invoice.
+async function updateOrderById(id, patch) {
+  const order = await getOrderById(id);
+  if (!order) throw new Error('Order tidak ditemukan: ' + id);
+  return updateOrder(order.invoice_number, patch);
+}
+
+// Daftar game (admin: semua, termasuk nonaktif).
+async function listGames() {
+  if (isSupabaseConfigured()) {
+    return sb('games?select=*&order=sort_order.asc&order=name.asc');
+  }
+  return memGames.slice().sort((a, b) => (a.sort_order - b.sort_order) || a.name.localeCompare(b.name));
+}
+
+// Daftar produk (admin: semua, termasuk nonaktif). filter: {game_id}.
+async function listProducts(filter) {
+  const f = filter || {};
+  if (isSupabaseConfigured()) {
+    let q = 'products?select=*,games(slug,name)&order=sort_order.asc&order=name.asc';
+    if (f.game_id) q += '&game_id=eq.' + encodeURIComponent(f.game_id);
+    const rows = await sb(q);
+    return (rows || []).map((r) => {
+      if (r.games) { r.game_slug = r.games.slug; r.game_name = r.games.name; }
+      return r;
+    });
+  }
+  let list = memProducts.slice();
+  if (f.game_id) list = list.filter((p) => p.game_id === f.game_id);
+  list.sort((a, b) => (a.game_slug || '').localeCompare(b.game_slug || '') || (a.sort_order - b.sort_order));
+  return list;
+}
+
+// Buat/ubah game. Mengembalikan game yang disimpan.
+async function upsertGame(game) {
+  const now = new Date().toISOString();
+  if (isSupabaseConfigured()) {
+    const payload = {
+      slug: game.slug, name: game.name, publisher: game.publisher || null,
+      logo_url: game.logo_url || null, user_id_label: game.user_id_label || 'User ID',
+      user_id_pattern: game.user_id_pattern || '', user_id_example: game.user_id_example || null,
+      user_id_help: game.user_id_help || null, needs_server: !!game.needs_server,
+      server_options: game.server_options || null, is_popular: !!game.is_popular,
+      is_active: game.is_active !== false, sort_order: Number(game.sort_order) || 0,
+      updated_at: now,
+    };
+    if (game.id) {
+      const rows = await sb('games?id=eq.' + encodeURIComponent(game.id), { method: 'PATCH', body: JSON.stringify(payload) });
+      return (rows && rows[0]) || payload;
+    }
+    const rows = await sb('games', { method: 'POST', body: JSON.stringify(payload) });
+    return (rows && rows[0]) || payload;
+  }
+  if (game.id) {
+    const i = memGames.findIndex((g) => g.id === game.id);
+    if (i < 0) throw new Error('Game tidak ditemukan: ' + game.id);
+    memGames[i] = Object.assign({}, memGames[i], game, { updated_at: now });
+    return memGames[i];
+  }
+  if (memGames.some((g) => g.slug === game.slug)) throw new Error('Slug game sudah dipakai: ' + game.slug);
+  const created = Object.assign({
+    id: 'demo-' + game.slug + '-' + Date.now().toString(36),
+    is_popular: false, is_active: true, sort_order: memGames.length + 1,
+    created_at: now, updated_at: now,
+  }, game);
+  memGames.push(created);
+  return created;
+}
+
+// Buat/ubah produk. Validasi harga + SKU aktif dilakukan di handler;
+// di sini hanya menyimpan. Mengembalikan produk yang disimpan.
+async function upsertProduct(product) {
+  const now = new Date().toISOString();
+  if (isSupabaseConfigured()) {
+    const payload = {
+      game_id: product.game_id, digiflazz_sku: product.digiflazz_sku || '',
+      name: product.name, price: Number(product.price) || 0,
+      sell_price: Number(product.sell_price), is_active: !!product.is_active,
+      sort_order: Number(product.sort_order) || 0, updated_at: now,
+    };
+    if (product.id) {
+      const rows = await sb('products?id=eq.' + encodeURIComponent(product.id), { method: 'PATCH', body: JSON.stringify(payload) });
+      return (rows && rows[0]) || payload;
+    }
+    const rows = await sb('products', { method: 'POST', body: JSON.stringify(payload) });
+    return (rows && rows[0]) || payload;
+  }
+  if (product.id) {
+    const i = memProducts.findIndex((p) => p.id === product.id);
+    if (i < 0) throw new Error('Produk tidak ditemukan: ' + product.id);
+    memProducts[i] = Object.assign({}, memProducts[i], product, { updated_at: now });
+    return memProducts[i];
+  }
+  const game = memGames.find((g) => g.id === product.game_id) || null;
+  const created = Object.assign({
+    id: 'demo-p-' + Date.now().toString(36),
+    game_slug: game ? game.slug : '',
+    game_name: game ? game.name : '',
+    created_at: now, updated_at: now,
+  }, product);
+  memProducts.push(created);
+  return created;
+}
+
+async function deleteGame(id) {
+  if (isSupabaseConfigured()) {
+    await sb('games?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    return true;
+  }
+  const i = memGames.findIndex((g) => g.id === id);
+  if (i < 0) throw new Error('Game tidak ditemukan: ' + id);
+  memGames.splice(i, 1);
+  return true;
+}
+
+async function deleteProduct(id) {
+  if (isSupabaseConfigured()) {
+    await sb('products?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    return true;
+  }
+  const i = memProducts.findIndex((p) => p.id === id);
+  if (i < 0) throw new Error('Produk tidak ditemukan: ' + id);
+  memProducts.splice(i, 1);
+  return true;
+}
+
+// Ambil pengaturan admin (admin_settings, PRD Bab 9.1). Mengembalikan string
+// atau default bila belum ada.
+async function getAdminSetting(key, fallback) {
+  if (isSupabaseConfigured()) {
+    const rows = await sb('admin_settings?key=eq.' + encodeURIComponent(key) + '&select=value');
+    return (rows && rows[0] && rows[0].value) || fallback;
+  }
+  return key in memSettings ? memSettings[key] : fallback;
+}
+
+async function setAdminSetting(key, value) {
+  if (isSupabaseConfigured()) {
+    const rows = await sb('admin_settings?key=eq.' + encodeURIComponent(key) + '&select=key');
+    if (rows && rows[0]) {
+      await sb('admin_settings?key=eq.' + encodeURIComponent(key), { method: 'PATCH', body: JSON.stringify({ value: String(value), updated_at: new Date().toISOString() }) });
+    } else {
+      await sb('admin_settings', { method: 'POST', body: JSON.stringify({ key, value: String(value) }) });
+    }
+    return value;
+  }
+  memSettings[key] = String(value);
+  return value;
+}
+
+// Catat audit log (audit_logs, PRD Bab 9.1). Bentuk diff_summary sama di
+// kedua jalur. Tidak pernah melempar — kegagalan audit tidak boleh
+// menggagalkan aksi admin.
+async function logAudit(action, entityName, entityId, diff, actor) {
+  const record = {
+    id: 'audit-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+    actor_id: actor || null,
+    action,
+    entity_name: entityName,
+    entity_id: String(entityId == null ? '' : entityId),
+    diff_summary: diff || null,
+    created_at: new Date().toISOString(),
+  };
+  try {
+    if (isSupabaseConfigured()) {
+      await sb('audit_logs', { method: 'POST', body: JSON.stringify(record) });
+    } else {
+      memAudit.push(record);
+      if (memAudit.length > 500) memAudit.splice(0, memAudit.length - 500);
+    }
+  } catch (e) {
+    // Audit gagal dicatat: jangan gagalkan aksi utama.
+  }
+  return record;
+}
+
+async function listAudit(limit) {
+  if (isSupabaseConfigured()) {
+    return sb('audit_logs?select=*&order=created_at.desc&limit=' + (Number(limit) || 50));
+  }
+  return memAudit.slice().reverse().slice(0, Number(limit) || 50);
+}
+
 module.exports = {
   isSupabaseConfigured,
   getOrderByInvoice,
@@ -305,4 +662,17 @@ module.exports = {
   getGameBySlug,
   getDemoProductById,
   getDemoGameBySlug,
+  listOrders,
+  getOrderById,
+  updateOrderById,
+  listGames,
+  listProducts,
+  upsertGame,
+  upsertProduct,
+  deleteGame,
+  deleteProduct,
+  getAdminSetting,
+  setAdminSetting,
+  logAudit,
+  listAudit,
 };

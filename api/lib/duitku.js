@@ -5,6 +5,7 @@
 
 const crypto = require('crypto');
 const https = require('https');
+const simulation = require('./simulation');
 
 const SANDBOX_URL = 'https://sandbox.duitku.com/webapi/api/merchant/v2/inquiry';
 const PRODUCTION_URL = 'https://passport.duitku.com/webapi/api/merchant/v2/inquiry';
@@ -48,6 +49,13 @@ async function createTransaction(opts) {
   } = opts;
 
   if (!merchantCode || !apiKey) {
+    // Fail-closed: tanpa kredensial Duitku, transaksi simulasi hanya boleh
+    // bila mode simulasi aktif. Di production tanpa flag simulasi, lempar
+    // error agar checkout menandai order gagal secara jujur, bukan
+    // mengembalikan QR palsu (lihat security/REPORT.md SEC-002).
+    if (!simulation.isSimulationEnabled()) {
+      throw new Error('Duitku belum dikonfigurasi (DUITKU_MERCHANT_CODE / DUITKU_API_KEY kosong) dan mode simulasi nonaktif.');
+    }
     return {
       simulated: true,
       statusCode: '00',

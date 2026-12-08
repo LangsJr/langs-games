@@ -7,13 +7,14 @@
 // Respons selalu menyertakan `simulated: true/false`.
 // Bila env kosong -> hasil simulasi berlabel; bila env ada -> API asli.
 //
-// TODO (WAJIB sebelum go-live): handler ini BELUM diproteksi otentikasi admin.
-// Modul 3 harus menambahkan pemeriksaan sesi Supabase Auth + peran admin
-// sebelum handler ini bisa dipakai, karena aksi topup/cek saldo adalah
-// operasi admin-only. Jangan expose endpoint ini ke publik tanpa proteksi.
+// PROTEKSI (Modul 3): handler ini WAJIB sesi admin — requireAdmin()
+// dipanggil sebelum logika apa pun. Request tanpa token admin yang valid
+// ditolak 401. Aksi topup/cek saldo adalah operasi admin-only.
 'use strict';
 
+const adminAuth = require('./lib/adminAuth');
 const digiflazz = require('./lib/digiflazz');
+const simulation = require('./lib/simulation');
 
 function readJsonBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
@@ -25,6 +26,9 @@ function readJsonBody(req) {
 
 module.exports = async (req, res) => {
   try {
+    // Proteksi admin dulu — sebelum logika apa pun (Modul 3).
+    if (!adminAuth.requireAdmin(req, res)) return;
+
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST');
       return res.status(405).json({ error: 'Metode tidak diizinkan. Gunakan POST.' });
@@ -39,6 +43,12 @@ module.exports = async (req, res) => {
     const configured = digiflazz.isConfigured();
     const username = process.env.DIGIFLAZZ_USERNAME || '';
     const apiKey = process.env.DIGIFLAZZ_API_KEY || '';
+
+    // Fail-closed: tanpa kredensial Digiflazz, hasil simulasi hanya bila
+    // mode simulasi aktif; bila tidak, tolak dengan 503 yang jujur.
+    if (!configured && !simulation.isSimulationEnabled()) {
+      return res.status(503).json({ error: 'Digiflazz belum dikonfigurasi (DIGIFLAZZ_USERNAME / DIGIFLAZZ_API_KEY kosong) dan mode simulasi nonaktif.' });
+    }
 
     if (action === 'balance') {
       if (!configured) return res.status(200).json(digiflazz.simulateBalance());

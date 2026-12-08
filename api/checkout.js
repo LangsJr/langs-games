@@ -4,8 +4,10 @@
 // berlabel (order in-memory, QRIS simulasi). Tanpa login (guest checkout).
 'use strict';
 
+const crypto = require('crypto');
 const store = require('./lib/store');
 const duitku = require('./lib/duitku');
+const notify = require('./lib/notify');
 
 const PAYMENT_METHODS = ['QRIS', 'DANA', 'GOPAY', 'OVO'];
 const WA_RE = /^(\+62|62|0)8[1-9][0-9]{6,11}$/;
@@ -41,19 +43,43 @@ function sendJson(res, status, obj) {
   res.status(status).json(obj);
 }
 
-// Invoice: LT-YYYYMMDD-XXXX (XXXX acak 4 digit), cek duplikat.
+// Invoice: LT-YYYYMMDD-XXXX (XXXX 4 karakter acak dari 0-9A-Z,
+// ruang 36^4 = 1.679.616 per hari — bukan 4 digit (9.000/hari) yang
+// mudah dipindai lewat /api/orders; lihat security/REPORT.md SEC-001).
+// Cek duplikat.
+const INVOICE_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 async function makeInvoice() {
   const now = new Date();
   const ymd = now.getFullYear().toString() +
     String(now.getMonth() + 1).padStart(2, '0') +
     String(now.getDate()).padStart(2, '0');
   for (let i = 0; i < 5; i++) {
-    const invoice = 'LT-' + ymd + '-' + String(Math.floor(1000 + Math.random() * 9000));
+    let suffix = '';
+    for (let j = 0; j < 4; j++) suffix += INVOICE_ALPHABET[crypto.randomInt(0, INVOICE_ALPHABET.length)];
+    const invoice = 'LT-' + ymd + '-' + suffix;
     const existing = await store.getOrderByInvoice(invoice);
     if (!existing) return invoice;
   }
   throw new Error('Gagal membuat nomor invoice unik.');
 }
+
+// Uji nilai terhadap pola regex game. Pola kosong/rusak = lewati (tidak
+// boleh memblokir checkout karena data pola yang salah).
+function matchesPattern(value, pattern) {
+  if (!pattern) return true;
+  try { return new RegExp(pattern).test(value); } catch (e) {
+    console.error('Pola validasi game tidak valid, dilewati: ' + pattern);
+    return true;
+  }
+}
+
+// Kunci idempotency yang sedang diproses di instance ini (SEC-006).
+// Cek-lalu-buat lewat findRecentPendingDuplicate tidak atomik: dua
+// request bersamaan bisa sama-sama lolos sebelum order pertama tersimpan.
+// Set ini menutup race itu di dalam satu instance (cek+set sinkron,
+// tanpa await di antaranya). Antar-instance (serverless) tetap butuh
+// constraint unik di database — lihat security/NEEDS-VALIDATION.md.
+const inflightOrders = new Set();
 
 module.exports = async (req, res) => {
   try {
@@ -108,11 +134,29 @@ module.exports = async (req, res) => {
     if (game.needs_server && !serverId) {
       return sendJson(res, 400, { error: 'Validasi gagal.', errors: { server_id: 'Pilih server game kamu.' } });
     }
+    // Validasi pola User ID + server_id di SERVER (PRD Bab 7.2 BAYAR-2).
+    // Frontend juga memvalidasi, tapi validasi client bisa dilewati lewat
+    // API langsung; tanpa ini User ID salah format bisa masuk pembayaran
+    // lalu gagal di Digiflazz setelah uang masuk (SEC-004).
+    if (!matchesPattern(userIdGame, game.user_id_pattern)) {
+      return sendJson(res, 400, { error: 'Validasi gagal.', errors: { user_id_game: 'User ID tidak sesuai format game ini. Contoh: ' + (game.user_id_example || 'cek petunjuk User ID.') } });
+    }
+    if (game.needs_server && !matchesPattern(serverId, game.server_pattern)) {
+      return sendJson(res, 400, { error: 'Validasi gagal.', errors: { server_id: 'Server/Zone ID tidak sesuai format. Contoh: 4 digit angka.' } });
+    }
     const amount = Number(product.sell_price);
     if (!Number.isInteger(amount) || amount <= 0) {
       return sendJson(res, 500, { error: 'Harga produk tidak valid. Hubungi admin.' });
     }
 
+    // Kunci in-flight (SEC-006): tolak duplikat yang sedang diproses di
+    // instance ini sebelum cek duplikat 5 menit (yang tidak atomik).
+    const idemKey = productId + '|' + userIdGame + '|' + waNumber;
+    if (inflightOrders.has(idemKey)) {
+      return sendJson(res, 409, { error: 'Order yang sama sedang diproses. Tunggu sebentar lalu coba lagi.' });
+    }
+    inflightOrders.add(idemKey);
+    try {
     // --- Idempotency: order pending yang sama dalam 5 menit terakhir ---
     const duplicate = await store.findRecentPendingDuplicate(productId, userIdGame, waNumber, IDEMPOTENCY_MINUTES);
     if (duplicate) {
@@ -151,6 +195,10 @@ module.exports = async (req, res) => {
       cost_price: product.price || null,
       digiflazz_sku: product.digiflazz_sku || null,
     });
+
+    // Pemicu notifikasi email admin (PRD A11, OQ-7): layanan email belum
+    // dipilih, jadi pemicu ini hanya dicatat di audit log (notify.js).
+    await notify.queueEmailNotification(invoice, 'pending_payment', null);
 
     // --- Buat transaksi Duitku (atau simulasi) ---
     const host = req.headers && req.headers.host ? 'https://' + req.headers.host : '';
@@ -199,6 +247,9 @@ module.exports = async (req, res) => {
       simulated: Boolean(trx && trx.simulated),
       message: trx && trx.simulated ? 'Mode Simulasi — bukan transaksi asli. QRIS di atas hanya contoh.' : undefined,
     });
+    } finally {
+      inflightOrders.delete(idemKey);
+    }
   } catch (err) {
     console.error('checkout error:', err);
     return sendJson(res, 500, { error: 'Terjadi kesalahan, coba lagi sebentar lagi.' });

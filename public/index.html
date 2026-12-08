@@ -59,6 +59,9 @@
   }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { scrollbar-width: none; }
+  /* Mode admin: sembunyikan chrome pembeli (header, topbar HP, bottom nav). */
+  body.admin-mode header, body.admin-mode .buyer-topbar, body.admin-mode .buyer-bottomnav { display: none !important; }
+  body.admin-mode main { max-width: none; }
   @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
   .toast-in { animation: toast-in 200ms ease-out; }
 </style>
@@ -86,7 +89,7 @@
 </header>
 
 <!-- ============ TOP BAR (mobile) ============ -->
-<div class="md:hidden sticky top-0 z-30 bg-[#050B1E]/90 backdrop-blur-md border-b border-[#2E7CF6]/20">
+<div class="buyer-topbar md:hidden sticky top-0 z-30 bg-[#050B1E]/90 backdrop-blur-md border-b border-[#2E7CF6]/20">
   <div class="px-4 h-14 flex items-center gap-3">
     <a href="#/" data-action="nav-home" class="flex items-center gap-2" aria-label="Langs Games — Beranda">
       <img src="logo.png" alt="Langs Games" class="h-9 w-auto object-cover object-center rounded-lg">
@@ -100,7 +103,7 @@
 </main>
 
 <!-- ============ BOTTOM NAV (mobile) ============ -->
-<nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050B1E]/90 backdrop-blur-md border-t border-[#2E7CF6]/30 py-2 pb-[max(8px,env(safe-area-inset-bottom))]" aria-label="Navigasi bawah">
+<nav class="buyer-bottomnav md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#050B1E]/90 backdrop-blur-md border-t border-[#2E7CF6]/30 py-2 pb-[max(8px,env(safe-area-inset-bottom))]" aria-label="Navigasi bawah">
   <div class="grid grid-cols-4 max-w-md mx-auto">
     <a href="#/" data-action="nav-home" data-nav="home" class="bottom-nav flex flex-col items-center gap-1 py-1 text-slate-400">
       <i data-lucide="home" class="w-5 h-5"></i><span class="text-[11px] font-medium">Beranda</span>
@@ -303,6 +306,8 @@ async function loadGames() {
   if (IS_DEMO) {
     await new Promise(function (r) { setTimeout(r, 350); });
     gamesCache = DEMO_GAMES.slice().sort(function (a, b) { return a.sort - b.sort; });
+    /* Terapkan perubahan harga/produk admin (Modul 3, localStorage). */
+    if (typeof applyAdminOverrides === "function") gamesCache = applyAdminOverrides(gamesCache, true);
     return gamesCache;
   }
   try {
@@ -328,8 +333,13 @@ async function loadGames() {
 
 async function loadNominals(gameSlug) {
   if (IS_DEMO) {
-    const g = DEMO_GAMES.find(function (x) { return x.slug === gameSlug; });
-    return g ? g.nominals : [];
+    /* Pakai katalog yang sudah diterapkan override admin bila sudah dimuat. */
+    const src = (gamesCache && gamesCache.length ? gamesCache : DEMO_GAMES);
+    const g = src.find(function (x) { return x.slug === gameSlug; });
+    if (!g) return [];
+    return g.nominals.map(function (n, i) {
+      return { id: gameSlug + "-" + i, name: n.name, price: n.price, sku: n.sku || "" };
+    });
   }
   const game = (gamesCache || []).find(function (x) { return x.slug === gameSlug; });
   if (!game) return [];
@@ -545,6 +555,18 @@ async function route() {
   const param = parts[1] || "";
   const query = new URLSearchParams((location.hash.split("?")[1] || ""));
   if (query.get("q")) currentQuery = query.get("q");
+
+  /* Chrome pembeli disembunyikan di rute admin (Modul 3). */
+  if (typeof setBuyerChrome === "function") setBuyerChrome(page !== "admin");
+
+  if (page === "admin") {
+    currentRoute = "admin";
+    setActiveNav("");
+    if (typeof routeModule3 === "function") { routeModule3(page, parts); return; }
+    viewEl.innerHTML = '<p class="text-sm text-slate-400 mt-6">Memuat…</p>';
+    setTimeout(route, 150);
+    return;
+  }
 
   if (page === "" ) {
     currentRoute = "home";
@@ -815,7 +837,13 @@ const OrderStore = {
 function newInvoice() {
   const d = new Date();
   const ymd = "" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
-  return "LT-" + ymd + "-" + String(Math.floor(1000 + Math.random() * 9000));
+  /* Suffix 4 karakter acak dari 0-9A-Z (36^4 = 1.679.616/hari), sama
+     seperti server (api/checkout.js) — bukan 4 digit (9.000/hari) yang
+     mudah dipindai; lihat security/REPORT.md SEC-001. */
+  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  let suffix = "";
+  for (let i = 0; i < 4; i++) suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return "LT-" + ymd + "-" + suffix;
 }
 
 /* ---------- Mesin simulasi (Mode Demo) ----------
@@ -846,6 +874,9 @@ const SimEngine = {
       paidAt: null, deliveredAt: null, idemKey: idemKey
     };
     OrderStore.save(order);
+    /* Pemicu notifikasi email admin (PRD A11, OQ-7): hanya dicatat di
+       audit log — layanan email belum dipilih, tidak ada email terkirim. */
+    if (typeof queueAdminEmailLocal === "function") queueAdminEmailLocal(order.invoice, "pending_payment", null);
     return { order: order, duplicate: false };
   },
   pay: function (invoice) {
@@ -876,6 +907,8 @@ const SimEngine = {
           o2.status = "failed"; o2.attempts = (o2.attempts || 0) + 1;
           o2.digiflazzMessage = "Simulasi: Digiflazz menolak — User ID tujuan tidak ditemukan.";
           o2.updatedAt = Date.now(); OrderStore.save(o2);
+          /* Pemicu notifikasi email admin untuk order gagal (PRD A11). */
+          if (typeof queueAdminEmailLocal === "function") queueAdminEmailLocal(o2.invoice, "failed", o2.digiflazzMessage);
           return;
         }
         o2.status = "success";
@@ -1482,6 +1515,1603 @@ document.addEventListener("click", function (e) {
 
 /* Bila halaman dimuat langsung di rute Modul 2, render ulang setelah blok ini siap. */
 if ((location.hash || "").match(/^#\/(checkout|bayar|status|order)(\/|$)/)) { route(); }
+</script>
+
+<script>
+"use strict";
+/* ============ MODUL 3: panel admin ============
+   MODE DEMO (IS_DEMO true): semua data admin berjalan lokal di
+   localStorage (langsgames_admin_overrides_v1, langsgames_audit_v1) dengan
+   bentuk yang sama seperti skema PRD Bab 9.1, memakai OrderStore yang sama
+   dengan Modul 2 supaya data konsisten. Login demo memakai akun demo lokal
+   admin@langs.games / demo — AKUN DEMO LOKAL, BUKAN AUTH PRODUKSI.
+   MODE LIVE (!IS_DEMO): frontend memanggil /api/admin/* dengan token
+   Bearer; server memverifikasi HMAC (api/lib/adminAuth.js). Saat proyek
+   Supabase ada, auth produksi HARUS diganti ke Supabase Auth + peran admin
+   (PRD ADMIN-1). Panel admin hanya lewat URL langsung — tidak ada tautan
+   Admin di navigasi pembeli. */
+const LS_ADMIN_SESSION = "langsgames_admin_session";
+const LS_ADMIN_EMAIL = "langsgames_admin_email";
+const LS_ADMIN_OVERRIDES = "langsgames_admin_overrides_v1";
+const LS_AUDIT = "langsgames_audit_v1";
+const DEMO_ADMIN_EMAIL = "admin@langs.games";
+const DEMO_ADMIN_PASSWORD = "demo";
+const ADMIN_LOW_BALANCE_DEFAULT = 100000; /* Rp, ADMIN-8 */
+
+/* SKU Digiflazz contoh per nominal (cerminan api/lib/store.js DEMO_GAMES).
+   Katalog pembeli (DEMO_GAMES) tidak menyimpan SKU; peta ini dipakai panel
+   admin untuk menampilkan & memvalidasi SKU. Bukan data produksi. */
+const ADMIN_DEMO_SKUS = {
+  "mobile-legends": ["ML86", "ML172", "ML257", "ML706", "ML1050", "ML2195", "MLTW", "MLWK"],
+  "free-fire": ["FF50", "FF140", "FF355", "FF720", "FF1450", "FF2180", "FFWM", "FFMB"],
+  "pubg-mobile": ["PUBG60", "PUBG300", "PUBG600", "PUBG1500", "PUBG3000", "PUBG6000"],
+  "genshin-impact": ["GEN60", "GEN330", "GEN1090", "GEN2240", "GEN3880", "GENWLK"],
+  "honor-of-kings": ["HOK16", "HOK80", "HOK240", "HOK400", "HOK800", "HOK2400"],
+  "roblox": ["RBX80", "RBX400", "RBX800", "RBX1700", "RBX4500"],
+  "valorant": ["VAL475", "VAL1000", "VAL2050", "VAL3650", "VAL5350", "VAL11000"],
+  "blood-strike": ["BS100", "BS300", "BS500", "BS1000", "BS2000"],
+  "ragnarok-m": ["ROM60", "ROM300", "ROM980", "ROM1980"],
+  "arena-of-valor": ["AOV40", "AOV120", "AOV250", "AOV500", "AOV1000"],
+  "call-of-duty-mobile": ["COD80", "COD400", "COD800", "COD2000", "COD4000"],
+  "zenless-zone-zero": ["ZZZ60", "ZZZ330", "ZZZ1090", "ZZZ2240"]
+};
+function demoSkuOf(gameSlug, idx) {
+  const arr = ADMIN_DEMO_SKUS[gameSlug] || [];
+  return arr[idx] || "";
+}
+
+/* ---------- Chrome pembeli ---------- */
+function setBuyerChrome(visible) {
+  document.body.classList.toggle("admin-mode", !visible);
+}
+
+/* ---------- Sesi admin ---------- */
+function adminSession() {
+  try {
+    const token = sessionStorage.getItem(LS_ADMIN_SESSION) || "";
+    const email = sessionStorage.getItem(LS_ADMIN_EMAIL) || "";
+    return token ? { token: token, email: email } : null;
+  } catch (e) { return null; }
+}
+function adminLogout() {
+  try {
+    sessionStorage.removeItem(LS_ADMIN_SESSION);
+    sessionStorage.removeItem(LS_ADMIN_EMAIL);
+  } catch (e) {}
+  location.hash = "#/admin/login";
+}
+async function adminFetch(path, options) {
+  const session = adminSession();
+  const opts = Object.assign({}, options || {});
+  opts.headers = Object.assign({}, opts.headers || {}, { "Content-Type": "application/json" });
+  if (session) opts.headers.Authorization = "Bearer " + session.token;
+  const res = await fetch(path, opts);
+  if (res.status === 401) {
+    adminLogout();
+    throw new Error("Sesi berakhir, silakan login lagi.");
+  }
+  let data = null;
+  const text = await res.text();
+  try { data = text ? JSON.parse(text) : null; } catch (e) {}
+  if (!res.ok) {
+    const msg = (data && (data.error || data.message)) || "Terjadi kesalahan, coba lagi sebentar lagi.";
+    const err = new Error(msg);
+    err.data = data;
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+/* ---------- Override katalog admin (localStorage) ----------
+   Bentuk: { products: { "<slug>-<idx>" | "custom-<id>": {name, sellPrice,
+   costPrice, sku, active, deleted, gameSlug} }, games: { "<slug>":
+   {active, popular, sort, deleted} }, customGames: [{slug, name, ...}],
+   settings: { lowBalanceThreshold } } */
+function readOverrides() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_ADMIN_OVERRIDES) || "{}");
+    return (o && typeof o === "object") ? o : {};
+  } catch (e) { return {}; }
+}
+function writeOverrides(o) {
+  try { localStorage.setItem(LS_ADMIN_OVERRIDES, JSON.stringify(o)); } catch (e) {}
+}
+function hasAdminOverrides() {
+  const o = readOverrides();
+  return !!((o.products && Object.keys(o.products).length) || (o.games && Object.keys(o.games).length) ||
+    (o.customProducts && o.customProducts.length) || (o.customGames && o.customGames.length));
+}
+/* Terapkan override admin ke salinan katalog. forBuyer=true: game/produk
+   nonaktif & yang dihapus disembunyikan (katalog pembeli). */
+function applyAdminOverrides(games, forBuyer) {
+  const o = readOverrides();
+  const prodOv = o.products || {};
+  const gameOv = o.games || {};
+  const out = [];
+  games.forEach(function (g) {
+    const go = gameOv[g.slug] || {};
+    if (forBuyer && (go.active === false || go.deleted)) return;
+    const ng = Object.assign({}, g, {
+      popular: go.popular != null ? !!go.popular : g.popular,
+      sort: go.sort != null ? go.sort : g.sort
+    });
+    ng.nominals = (g.nominals || []).map(function (n, i) {
+      const key = g.slug + "-" + i;
+      const po = prodOv[key] || {};
+      return {
+        name: po.name || n.name,
+        price: po.sellPrice != null ? po.sellPrice : n.price,
+        costPrice: po.costPrice != null ? po.costPrice : n.price,
+        sku: po.sku != null ? po.sku : (n.sku || demoSkuOf(g.slug, i)),
+        active: po.active !== false,
+        deleted: !!po.deleted,
+        key: key
+      };
+    }).filter(function (n) { return !(forBuyer && (!n.active || n.deleted)) && !n.deleted; });
+    /* Produk kustom milik game ini. */
+    (o.customProducts || []).forEach(function (cp) {
+      if (cp.gameSlug !== g.slug) return;
+      ng.nominals.push({
+        name: cp.name, price: cp.sellPrice, costPrice: cp.costPrice,
+        sku: cp.sku || "", active: !!cp.active, deleted: false, key: cp.id
+      });
+    });
+    if (forBuyer) ng.nominals = ng.nominals.filter(function (n) { return n.active; });
+    out.push(ng);
+  });
+  (o.customGames || []).forEach(function (cg) {
+    if (forBuyer && cg.active === false) return;
+    out.push({
+      slug: cg.slug, name: cg.name, publisher: cg.publisher || "", category: cg.category || "Lainnya",
+      color: cg.color || "#2563EB", initial: (cg.name || "?").charAt(0).toUpperCase(),
+      popular: !!cg.popular, sort: cg.sort || 99, cover: "",
+      userIdLabel: "User ID", userIdExample: "", userIdHelp: "Masukkan User ID game kamu.",
+      pattern: "", needsServer: false, serverNote: "",
+      nominals: (o.customProducts || []).filter(function (cp) { return cp.gameSlug === cg.slug; })
+        .map(function (cp) {
+          return { name: cp.name, price: cp.sellPrice, costPrice: cp.costPrice, sku: cp.sku || "", active: !!cp.active, deleted: false, key: cp.id };
+        }).filter(function (n) { return !forBuyer || n.active; })
+    });
+  });
+  out.sort(function (a, b) { return (a.sort - b.sort) || a.name.localeCompare(b.name); });
+  return out;
+}
+/* Katalog admin lengkap (tanpa filter pembeli) untuk layar produk/game. */
+function adminCatalog() {
+  const games = applyAdminOverrides(DEMO_GAMES.slice().sort(function (a, b) { return a.sort - b.sort; }), false);
+  return games;
+}
+
+/* ---------- Audit lokal (bentuk tabel audit_logs PRD Bab 9.1) ---------- */
+function readAuditLocal() {
+  try {
+    const l = JSON.parse(localStorage.getItem(LS_AUDIT) || "[]");
+    return Array.isArray(l) ? l : [];
+  } catch (e) { return []; }
+}
+function pushAuditLocal(action, entityName, entityId, diff) {
+  const list = readAuditLocal();
+  list.unshift({
+    id: "audit-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+    actor_id: "admin-demo",
+    action: action,
+    entity_name: entityName,
+    entity_id: String(entityId == null ? "" : entityId),
+    diff_summary: diff || null,
+    created_at: new Date().toISOString()
+  });
+  try { localStorage.setItem(LS_AUDIT, JSON.stringify(list.slice(0, 200))); } catch (e) {}
+}
+/* Pemicu notifikasi email (PRD A11, OQ-7): layanan email BELUM dipilih —
+   hanya dicatat di audit log sebagai notify.email_queued, TIDAK mengirim
+   email. Dipakai SimEngine (order baru/gagal) dan aksi admin. */
+function queueAdminEmailLocal(invoice, status, reason) {
+  pushAuditLocal("notify.email_queued", "orders", invoice, {
+    invoice: invoice, status: status, reason: reason || null,
+    email_configured: false,
+    note: "Email belum dikonfigurasi — notifikasi hanya dicatat di audit log, tidak dikirim."
+  });
+}
+function emailConfiguredLocal() { return false; }
+
+/* ---------- Data admin: demo lokal vs live ---------- */
+function adminOrderView(o) {
+  if (!o) return null;
+  return {
+    id: o.invoice || o.invoice_number || "",
+    invoice_number: o.invoice || o.invoice_number || "",
+    game_slug: o.gameSlug || o.game_slug || "",
+    game_name: o.gameName || o.game_name || "",
+    product_name: o.productName || o.product_name || "",
+    user_id_game: o.userId || o.user_id_game || "",
+    server_id: o.serverId || o.server_id || "",
+    wa_number: o.wa || o.wa_number || "",
+    payment_method: o.method || o.payment_method || "QRIS",
+    amount: o.amount || 0,
+    cost_price: o.costPrice != null ? o.costPrice : (o.cost_price != null ? o.cost_price : o.amount || 0),
+    status: o.status || "pending_payment",
+    digiflazz_trx_id: o.digiflazzTrxId || o.digiflazz_trx_id || "",
+    digiflazz_message: o.digiflazzMessage || o.digiflazz_message || "",
+    attempts: o.attempts || 0,
+    created_at: o.createdAt ? new Date(o.createdAt).toISOString() : (o.created_at || ""),
+    paid_at: o.paidAt ? new Date(o.paidAt).toISOString() : (o.paid_at || null),
+    delivered_at: o.deliveredAt ? new Date(o.deliveredAt).toISOString() : (o.delivered_at || null)
+  };
+}
+function listOrdersLocal(filter) {
+  let list = OrderStore.readAll().map(adminOrderView);
+  const f = filter || {};
+  if (f.status) list = list.filter(function (o) { return o.status === f.status; });
+  if (f.game) list = list.filter(function (o) { return o.game_slug === f.game; });
+  if (f.from) list = list.filter(function (o) { return o.created_at.slice(0, 10) >= f.from; });
+  if (f.to) list = list.filter(function (o) { return o.created_at.slice(0, 10) <= f.to; });
+  if (f.q) {
+    const needle = String(f.q).toLowerCase();
+    list = list.filter(function (o) { return o.invoice_number.toLowerCase().indexOf(needle) !== -1; });
+  }
+  list.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+  return list;
+}
+const AdminData = {
+  async login(email, password) {
+    if (IS_DEMO) {
+      await new Promise(function (r) { setTimeout(r, 400); });
+      if (email === DEMO_ADMIN_EMAIL && password === DEMO_ADMIN_PASSWORD) {
+        const token = "demo-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+        try {
+          sessionStorage.setItem(LS_ADMIN_SESSION, token);
+          sessionStorage.setItem(LS_ADMIN_EMAIL, email);
+        } catch (e) {}
+        pushAuditLocal("admin.login", "admin", email, { email: email, demo_mode: true });
+        return { token: token, email: email, demo_mode: true };
+      }
+      const err = new Error("Email atau kata sandi salah");
+      err.status = 401;
+      throw err;
+    }
+    const data = await adminFetch("/api/admin/login", {
+      method: "POST", body: JSON.stringify({ email: email, password: password })
+    });
+    try {
+      sessionStorage.setItem(LS_ADMIN_SESSION, data.token);
+      sessionStorage.setItem(LS_ADMIN_EMAIL, data.email);
+    } catch (e) {}
+    return data;
+  },
+  async listOrders(filter) {
+    if (IS_DEMO) return listOrdersLocal(filter);
+    const q = new URLSearchParams();
+    if (filter) Object.keys(filter).forEach(function (k) { if (filter[k]) q.set(k, filter[k]); });
+    const data = await adminFetch("/api/admin/orders?" + q.toString());
+    return (data.orders || []).map(adminOrderView);
+  },
+  async getOrder(id) {
+    if (IS_DEMO) {
+      const o = listOrdersLocal({}).find(function (x) { return x.invoice_number === id || x.id === id; });
+      return o || null;
+    }
+    const data = await adminFetch("/api/admin/orders/" + encodeURIComponent(id));
+    return adminOrderView(data.order);
+  },
+  async resendOrder(id) {
+    if (IS_DEMO) {
+      const raw = OrderStore.get(id);
+      if (!raw) throw new Error("Order tidak ditemukan.");
+      if (raw.status === "success") throw new Error("Order sudah berhasil — kirim ulang tidak diperlukan.");
+      if (raw.status !== "failed" && raw.status !== "processing") {
+        throw new Error("Kirim ulang hanya untuk order gagal atau yang tertahan diproses.");
+      }
+      const fromStatus = raw.status;
+      raw.status = "processing";
+      raw.attempts = (raw.attempts || 0) + 1;
+      raw.updatedAt = Date.now();
+      OrderStore.save(raw);
+      pushAuditLocal("order.resend", "orders", raw.invoice, { from_status: fromStatus, to_status: "processing", attempts: raw.attempts, simulated: true });
+      const self = this;
+      setTimeout(function () {
+        const o = OrderStore.get(id);
+        if (!o || o.status !== "processing") return;
+        if (SimEngine.simFail()) {
+          o.status = "failed";
+          o.digiflazzMessage = "Simulasi: Digiflazz menolak — User ID tujuan tidak ditemukan.";
+          o.updatedAt = Date.now();
+          OrderStore.save(o);
+          queueAdminEmailLocal(o.invoice, "failed", o.digiflazzMessage);
+        } else {
+          o.status = "success";
+          o.digiflazzTrxId = "SIM-RESEND-" + String(Math.floor(100000 + Math.random() * 900000));
+          o.digiflazzMessage = "Terkirim (simulasi Digiflazz, kirim ulang manual).";
+          o.deliveredAt = Date.now();
+          o.updatedAt = Date.now();
+          OrderStore.save(o);
+        }
+        if (typeof refreshAdminDrawer === "function" && typeof adminDrawerInvoice !== "undefined" && adminDrawerInvoice === id) {
+          refreshAdminDrawer();
+        } else if (typeof route === "function" && (location.hash || "").indexOf("#/admin/order") === 0) { route(); }
+      }, 2000);
+      return adminOrderView(raw);
+    }
+    const data = await adminFetch("/api/admin/orders/" + encodeURIComponent(id) + "/resend", { method: "POST", body: "{}" });
+    return adminOrderView(data.order);
+  },
+  async refundOrder(id, note) {
+    if (!note || !note.trim()) {
+      const err = new Error("Catatan refund wajib diisi.");
+      err.data = { errors: { note: "Catatan refund wajib diisi." } };
+      throw err;
+    }
+    if (IS_DEMO) {
+      const raw = OrderStore.get(id);
+      if (!raw) throw new Error("Order tidak ditemukan.");
+      if (raw.status === "refunded") throw new Error("Order sudah ditandai refund.");
+      const fromStatus = raw.status;
+      raw.status = "refunded";
+      raw.digiflazzMessage = (raw.digiflazzMessage ? raw.digiflazzMessage + " " : "") + "[Refund] " + note.trim();
+      raw.updatedAt = Date.now();
+      OrderStore.save(raw);
+      pushAuditLocal("order.refund", "orders", raw.invoice, { from_status: fromStatus, to_status: "refunded", note: note.trim() });
+      return adminOrderView(raw);
+    }
+    const data = await adminFetch("/api/admin/orders/" + encodeURIComponent(id) + "/refund", {
+      method: "POST", body: JSON.stringify({ note: note })
+    });
+    return adminOrderView(data.order);
+  },
+  async listCatalog() {
+    if (IS_DEMO) return adminCatalog();
+    const gamesData = await adminFetch("/api/admin/games");
+    const productsData = await adminFetch("/api/admin/products");
+    const games = (gamesData.games || []).map(function (g) {
+      return {
+        id: g.id,
+        slug: g.slug, name: g.name, publisher: g.publisher || "", category: "Lainnya",
+        color: "#2563EB", initial: (g.name || "?").charAt(0).toUpperCase(),
+        popular: !!g.is_popular, sort: g.sort_order || 0, cover: "",
+        userIdLabel: g.user_id_label || "User ID", userIdExample: g.user_id_example || "",
+        userIdHelp: g.user_id_help || "", pattern: g.user_id_pattern || "",
+        needsServer: !!g.needs_server, serverNote: "", active: g.is_active !== false,
+        nominals: (productsData.products || []).filter(function (p) { return p.game_id === g.id; }).map(function (p) {
+          return { name: p.name, price: p.sell_price, costPrice: p.price, sku: p.digiflazz_sku || "", active: !!p.is_active, deleted: false, key: p.id };
+        })
+      };
+    });
+    return games;
+  },
+  async saveProduct(input) {
+    /* input: {key?, gameSlug, name, sku, costPrice, sellPrice, active} */
+    if (!input.sellPrice || Number(input.sellPrice) <= 0) {
+      const err = new Error("Harga jual harus lebih dari Rp0.");
+      err.data = { errors: { sell_price: "Harga jual harus lebih dari Rp0." } };
+      throw err;
+    }
+    if (input.active && !input.sku) {
+      const err = new Error("Isi kode SKU Digiflazz sebelum mengaktifkan produk.");
+      err.data = { errors: { digiflazz_sku: "Isi kode SKU Digiflazz sebelum mengaktifkan produk." } };
+      throw err;
+    }
+    if (IS_DEMO) {
+      const o = readOverrides();
+      o.products = o.products || {};
+      if (!input.key) {
+        /* Produk baru (demo lokal): simpan sebagai produk kustom. */
+        o.customProducts = o.customProducts || [];
+        const rec = {
+          id: "custom-" + Date.now().toString(36), gameSlug: input.gameSlug, name: input.name,
+          sku: input.sku, costPrice: Number(input.costPrice) || 0,
+          sellPrice: Number(input.sellPrice), active: !!input.active
+        };
+        o.customProducts.push(rec);
+        writeOverrides(o);
+        gamesCache = null;
+        pushAuditLocal("product.create", "products", rec.id, { name: rec.name, sell_price: rec.sellPrice });
+        return rec;
+      }
+      if (input.key.indexOf("custom-") === 0) {
+        o.customProducts = o.customProducts || [];
+        const i = o.customProducts.findIndex(function (p) { return p.id === input.key; });
+        const rec = {
+          id: input.key, gameSlug: input.gameSlug, name: input.name, sku: input.sku,
+          costPrice: Number(input.costPrice) || 0, sellPrice: Number(input.sellPrice), active: !!input.active
+        };
+        if (i >= 0) o.customProducts[i] = rec; else o.customProducts.push(rec);
+        writeOverrides(o);
+        gamesCache = null;
+        pushAuditLocal("product.update", "products", input.key, { sell_price: rec.sellPrice, is_active: rec.active });
+        return rec;
+      }
+      const before = o.products[input.key] || {};
+      /* Harga efektif saat ini (override lama, atau harga contoh DEMO). */
+      const keyParts = input.key.split("-");
+      const keySlug = keyParts.slice(0, -1).join("-");
+      const keyIdx = Number(keyParts[keyParts.length - 1]);
+      const demoGame = DEMO_GAMES.find(function (x) { return x.slug === keySlug; });
+      const curPrice = before.sellPrice != null ? before.sellPrice :
+        (demoGame && demoGame.nominals[keyIdx] ? demoGame.nominals[keyIdx].price : null);
+      o.products[input.key] = {
+        name: input.name, sellPrice: Number(input.sellPrice),
+        costPrice: input.costPrice != null ? Number(input.costPrice) : (before.costPrice != null ? before.costPrice : Number(input.sellPrice)),
+        sku: input.sku, active: !!input.active
+      };
+      writeOverrides(o);
+      gamesCache = null;
+      pushAuditLocal(curPrice != null && curPrice !== Number(input.sellPrice) ? "product.price_update" : "product.update",
+        "products", input.key, { before: { sell_price: curPrice }, after: { sell_price: Number(input.sellPrice), is_active: !!input.active } });
+      return o.products[input.key];
+    }
+    if (input.key && input.key.indexOf("demo-") !== 0 && input.key.indexOf("custom-") !== 0) {
+      const data = await adminFetch("/api/admin/products?id=" + encodeURIComponent(input.key), {
+        method: "PUT", body: JSON.stringify({ name: input.name, digiflazz_sku: input.sku, price: input.costPrice, sell_price: input.sellPrice, is_active: input.active })
+      });
+      return data.product;
+    }
+    const games = await this.listCatalog();
+    const game = games.find(function (g) { return g.slug === input.gameSlug; });
+    if (!game) throw new Error("Game tidak ditemukan.");
+    const data = await adminFetch("/api/admin/products", {
+      method: "POST", body: JSON.stringify({ game_id: game.id || game.slug, digiflazz_sku: input.sku, name: input.name, price: input.costPrice || 0, sell_price: input.sellPrice, is_active: input.active })
+    });
+    return data.product;
+  },
+  async toggleProduct(key, active) {
+    if (IS_DEMO) {
+      const o = readOverrides();
+      o.products = o.products || {};
+      if (key.indexOf("custom-") === 0) {
+        o.customProducts = o.customProducts || [];
+        const cp = o.customProducts.find(function (p) { return p.id === key; });
+        if (!cp) throw new Error("Produk tidak ditemukan.");
+        if (active && !cp.sku) throw new Error("Isi kode SKU Digiflazz sebelum mengaktifkan produk.");
+        cp.active = !!active;
+        writeOverrides(o);
+        gamesCache = null;
+        pushAuditLocal("product.update", "products", key, { after: { is_active: !!active } });
+        return cp;
+      }
+      const cur = o.products[key] || {};
+      if (active) {
+        const sku = cur.sku != null ? cur.sku : (AdminData._skuOf(key) || "");
+        if (!sku) throw new Error("Isi kode SKU Digiflazz sebelum mengaktifkan produk.");
+      }
+      o.products[key] = Object.assign({}, cur, { active: !!active });
+      writeOverrides(o);
+      gamesCache = null;
+      pushAuditLocal("product.update", "products", key, { after: { is_active: !!active } });
+      return o.products[key];
+    }
+    const data = await adminFetch("/api/admin/products?id=" + encodeURIComponent(key), {
+      method: "PUT", body: JSON.stringify({ is_active: active })
+    });
+    return data.product;
+  },
+  _skuOf: function (key) {
+    const parts = key.split("-");
+    const slug = parts.slice(0, -1).join("-");
+    const idx = Number(parts[parts.length - 1]);
+    return demoSkuOf(slug, idx);
+  },
+  async deleteProduct(key) {
+    if (IS_DEMO) {
+      const o = readOverrides();
+      o.products = o.products || {};
+      if (key.indexOf("custom-") === 0) {
+        o.customProducts = (o.customProducts || []).filter(function (p) { return p.id !== key; });
+      } else {
+        o.products[key] = Object.assign({}, o.products[key] || {}, { deleted: true });
+      }
+      writeOverrides(o);
+      gamesCache = null;
+      pushAuditLocal("product.delete", "products", key, {});
+      return true;
+    }
+    await adminFetch("/api/admin/products?id=" + encodeURIComponent(key), { method: "DELETE" });
+    return true;
+  },
+  async saveGame(input) {
+    /* input: {slug?, name, publisher, category, popular, active, sort} */
+    if (IS_DEMO) {
+      const o = readOverrides();
+      o.games = o.games || {};
+      if (input.slug) {
+        o.games[input.slug] = Object.assign({}, o.games[input.slug] || {}, {
+          active: input.active !== false, popular: !!input.popular,
+          sort: input.sort != null ? Number(input.sort) : undefined
+        });
+        writeOverrides(o);
+        gamesCache = null;
+        pushAuditLocal("game.update", "games", input.slug, { active: input.active !== false, popular: !!input.popular });
+        return true;
+      }
+      const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || ("game-" + Date.now().toString(36));
+      o.customGames = o.customGames || [];
+      o.customGames.push({ slug: slug, name: input.name, publisher: input.publisher || "", category: input.category || "Lainnya", popular: !!input.popular, active: true, sort: 99 });
+      writeOverrides(o);
+      gamesCache = null;
+      pushAuditLocal("game.create", "games", slug, { slug: slug, name: input.name });
+      return true;
+    }
+    if (input.slug) {
+      await adminFetch("/api/admin/games?id=" + encodeURIComponent(input.id || input.slug), {
+        method: "PUT", body: JSON.stringify({ name: input.name, is_popular: !!input.popular, is_active: input.active !== false, sort_order: input.sort || 0 })
+      });
+    } else {
+      await adminFetch("/api/admin/games", {
+        method: "POST", body: JSON.stringify({ slug: input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name: input.name, publisher: input.publisher || "", is_popular: !!input.popular, is_active: true, sort_order: 99 })
+      });
+    }
+    return true;
+  },
+  async deleteGame(slug) {
+    if (IS_DEMO) {
+      const o = readOverrides();
+      o.games = o.games || {};
+      o.customGames = (o.customGames || []).filter(function (g) { return g.slug !== slug; });
+      o.games[slug] = Object.assign({}, o.games[slug] || {}, { deleted: true });
+      writeOverrides(o);
+      gamesCache = null;
+      pushAuditLocal("game.delete", "games", slug, {});
+      return true;
+    }
+    const games = await this.listCatalog();
+    const game = games.find(function (g) { return g.slug === slug; });
+    if (game) await adminFetch("/api/admin/games?id=" + encodeURIComponent(game.id || game.slug), { method: "DELETE" });
+    return true;
+  },
+  async syncDigiflazz() {
+    if (IS_DEMO) {
+      await new Promise(function (r) { setTimeout(r, 500); });
+      /* Price list simulasi (cerminan api/lib/digiflazz.js simulatePriceList). */
+      const items = [
+        { buyer_sku_code: "ML86", product_name: "Mobile Legends 86 Diamond", brand: "MOBILE LEGENDS", price: 19500 },
+        { buyer_sku_code: "FF50", product_name: "Free Fire 50 Diamond", brand: "FREE FIRE", price: 6500 },
+        { buyer_sku_code: "PUBG60", product_name: "PUBG Mobile 60 UC", brand: "PUBG MOBILE", price: 12500 },
+        { buyer_sku_code: "GEN60", product_name: "Genshin Impact 60 Genesis Crystal", brand: "GENSHIN IMPACT", price: 13500 }
+      ];
+      const o = readOverrides();
+      o.products = o.products || {};
+      let created = 0, updated = 0;
+      const createdSkus = [];
+      items.forEach(function (it) {
+        let foundKey = null;
+        DEMO_GAMES.forEach(function (g) {
+          (g.nominals || []).forEach(function (n, i) {
+            if (n.sku === it.buyer_sku_code) foundKey = g.slug + "-" + i;
+          });
+        });
+        if (foundKey) {
+          const cur = o.products[foundKey] || {};
+          if (cur.costPrice !== it.price) {
+            o.products[foundKey] = Object.assign({}, cur, { costPrice: it.price });
+            updated++;
+          }
+        }
+      });
+      writeOverrides(o);
+      gamesCache = null;
+      pushAuditLocal("product.sync_digiflazz", "products", "price-list", { created: created, updated: updated, created_skus: createdSkus, simulated: true });
+      return { ok: true, created: created, updated: updated, simulated: true, message: "Sinkronisasi selesai: " + created + " produk baru (nonaktif), " + updated + " harga modal diperbarui." };
+    }
+    return adminFetch("/api/admin/products/sync-digiflazz", { method: "POST", body: "{}" });
+  },
+  async getBalance() {
+    if (IS_DEMO) {
+      await new Promise(function (r) { setTimeout(r, 300); });
+      const o = readOverrides();
+      const threshold = Number((o.settings && o.settings.lowBalanceThreshold) || ADMIN_LOW_BALANCE_DEFAULT);
+      const balance = 1000000; /* saldo contoh simulasi */
+      return {
+        balance: balance, currency: "IDR", simulated: true,
+        low_balance_threshold: threshold,
+        warning: balance < threshold ? "Saldo Digiflazz di bawah ambang Rp" + threshold.toLocaleString("id-ID") + ". Segera isi saldo supplier." : null,
+        message: "Mode Simulasi — bukan saldo asli."
+      };
+    }
+    return adminFetch("/api/admin/digiflazz/balance");
+  },
+  async reportSummary(from, to) {
+    if (IS_DEMO) {
+      const orders = listOrdersLocal({});
+      const start = from ? new Date(from + "T00:00:00") : new Date(Date.now() - 6 * 24 * 60 * 60 * 1000);
+      const end = to ? new Date(to + "T23:59:59") : new Date();
+      const days = Math.floor((end - start) / (24 * 60 * 60 * 1000)) + 1;
+      if (days > 90) throw new Error("Periode laporan maksimal 90 hari.");
+      const inRange = orders.filter(function (x) {
+        const t = new Date(x.created_at).getTime();
+        return t >= start.getTime() && t <= end.getTime();
+      });
+      const success = inRange.filter(function (x) { return x.status === "success"; });
+      const failed = inRange.filter(function (x) { return x.status === "failed"; });
+      const revenue = success.reduce(function (s, x) { return s + Number(x.amount || 0); }, 0);
+      const cost = success.reduce(function (s, x) { return s + Number(x.cost_price || 0); }, 0);
+      const agg = function (keyFn) {
+        const map = {};
+        success.forEach(function (x) {
+          const k = keyFn(x);
+          map[k] = map[k] || { name: k, orders: 0, revenue: 0 };
+          map[k].orders++;
+          map[k].revenue += Number(x.amount || 0);
+        });
+        return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.orders - a.orders || b.revenue - a.revenue; });
+      };
+      const perDay = [];
+      const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+      const last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+      while (cursor <= last) {
+        const key = cursor.getFullYear() + "-" + String(cursor.getMonth() + 1).padStart(2, "0") + "-" + String(cursor.getDate()).padStart(2, "0");
+        const dayOrders = success.filter(function (x) { return x.created_at.slice(0, 10) === key; });
+        perDay.push({ date: key, orders: dayOrders.length, revenue: dayOrders.reduce(function (s, x) { return s + Number(x.amount || 0); }, 0) });
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      return {
+        from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10),
+        total_orders: inRange.length, success_orders: success.length, failed_orders: failed.length,
+        revenue: revenue, cost: cost, profit: revenue - cost,
+        per_game: agg(function (x) { return x.game_name || x.game_slug || "Lainnya"; }).map(function (r) { return { game: r.name, orders: r.orders, revenue: r.revenue }; }),
+        per_product: agg(function (x) { return x.product_name || "Lainnya"; }).map(function (r) { return { product: r.name, orders: r.orders, revenue: r.revenue }; }),
+        per_method: agg(function (x) { return x.payment_method || "QRIS"; }).map(function (r) { return { method: r.name, orders: r.orders, revenue: r.revenue }; }),
+        per_day: perDay,
+        failed_list: failed.map(function (x) { return { invoice: x.invoice_number, game: x.game_name || x.game_slug || "", product: x.product_name || "", amount: x.amount, reason: x.digiflazz_message || "Alasan tidak tercatat.", created_at: x.created_at }; })
+      };
+    }
+    const q = new URLSearchParams();
+    if (from) q.set("from", from);
+    if (to) q.set("to", to);
+    return adminFetch("/api/admin/reports/summary?" + q.toString());
+  },
+  async exportCsv(from, to) {
+    if (IS_DEMO) {
+      const summary = await this.reportSummary(from, to);
+      const orders = listOrdersLocal({}).filter(function (x) {
+        return x.created_at.slice(0, 10) >= summary.from && x.created_at.slice(0, 10) <= summary.to;
+      }).sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
+      const cell = function (v) {
+        const s = String(v == null ? "" : v);
+        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+      const lines = [["tanggal", "invoice", "game", "produk", "user_id", "total", "modal", "status"].join(",")];
+      orders.forEach(function (x) {
+        lines.push([cell(x.created_at.slice(0, 10)), cell(x.invoice_number), cell(x.game_name || x.game_slug || ""), cell(x.product_name || ""), cell(x.user_id_game || ""), cell(x.amount), cell(x.cost_price), cell(x.status)].join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "laporan-" + summary.from + "-sd-" + summary.to + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return { ok: true, rows: orders.length };
+    }
+    const q = new URLSearchParams();
+    if (from) q.set("from", from);
+    if (to) q.set("to", to);
+    const session = adminSession();
+    const res = await fetch("/api/admin/reports/export?" + q.toString(), {
+      headers: session ? { Authorization: "Bearer " + session.token } : {}
+    });
+    if (res.status === 401) { adminLogout(); throw new Error("Sesi berakhir, silakan login lagi."); }
+    if (!res.ok) throw new Error("Ekspor gagal. Coba lagi.");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "laporan-" + (from || "semua") + "-sd-" + (to || "semua") + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return { ok: true };
+  }
+};
+
+/* ---------- Util tampilan admin ---------- */
+function adminSkeletonCards(n) {
+  let h = "";
+  for (let i = 0; i < n; i++) h += '<div class="glass rounded-2xl p-4 h-[104px] animate-pulse bg-white/5"></div>';
+  return h;
+}
+function adminSkeletonRows(n) {
+  let h = "";
+  for (let i = 0; i < n; i++) h += '<div class="h-11 rounded-xl animate-pulse bg-white/5 mt-2"></div>';
+  return h;
+}
+function adminErrorBox(msg) {
+  return '<div class="glass rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 border-rose-500/30">' +
+    '<i data-lucide="alert-triangle" class="w-6 h-6 text-rose-400 shrink-0"></i>' +
+    '<div class="flex-1"><p class="text-sm font-semibold text-white">Gagal memuat data</p>' +
+    '<p class="text-xs text-slate-400 mt-0.5">' + esc(msg) + "</p></div>" +
+    '<button type="button" data-action="admin-retry" class="h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold whitespace-nowrap">Coba Lagi</button></div>';
+}
+function adminEmpty(icon, title, desc, btnLabel, btnAction) {
+  return '<div class="glass rounded-2xl py-12 px-6 text-center">' +
+    '<i data-lucide="' + icon + '" class="w-12 h-12 text-slate-500 mx-auto"></i>' +
+    '<p class="text-base font-semibold text-white mt-4">' + esc(title) + "</p>" +
+    '<p class="text-sm text-slate-400 mt-1">' + esc(desc) + "</p>" +
+    (btnLabel ? '<button type="button" data-action="' + btnAction + '" class="mt-5 h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold">' + esc(btnLabel) + "</button>" : "") +
+    "</div>";
+}
+function toggleSwitch(on, action, id, label) {
+  return '<button type="button" role="switch" aria-checked="' + (on ? "true" : "false") + '" aria-label="' + esc(label) + '"' +
+    ' data-action="' + action + '" data-id="' + esc(id) + '" data-on="' + (on ? "1" : "0") + '"' +
+    ' class="w-11 h-6 shrink-0 rounded-full relative transition-colors ' + (on ? "bg-[#2E7CF6]" : "bg-slate-700") + '">' +
+    '<span class="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ' + (on ? "left-[22px]" : "left-0.5") + '"></span></button>';
+}
+function adminTableWrap(inner) {
+  return '<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">' + inner + "</table></div>";
+}
+
+/* ---------- Layout admin: sidebar w-64 desktop + drawer mobile ---------- */
+function adminLayout(active, contentHtml) {
+  const email = (adminSession() || {}).email || "";
+  const menu = [
+    ["dashboard", "Dashboard", "layout-dashboard", "#/admin"],
+    ["produk", "Produk & Game", "package", "#/admin/produk"],
+    ["order", "Order", "receipt-text", "#/admin/order"],
+    ["laporan", "Laporan", "bar-chart-3", "#/admin/laporan"]
+  ];
+  let items = "";
+  menu.forEach(function (m) {
+    const on = m[0] === active;
+    items += '<a href="' + m[3] + '" data-action="admin-nav" class="h-11 px-3 rounded-xl flex items-center gap-3 text-sm font-medium ' +
+      (on ? "bg-[#2E7CF6]/15 text-white border border-[#2E7CF6]/40" : "text-slate-300 hover:bg-white/5 border border-transparent") + '">' +
+      '<i data-lucide="' + m[2] + '" class="w-5 h-5 text-sky-400"></i>' + m[1] + "</a>";
+  });
+  const sidebar = '<div class="p-4 flex flex-col gap-1">' +
+    '<div class="flex items-center gap-2 px-1 pb-4"><img src="logo.png" alt="Langs Games" class="h-9 w-auto object-cover object-center rounded-lg">' +
+    '<div><p class="text-sm font-bold text-white leading-tight">Panel Admin</p><p class="text-[11px] text-slate-400">Langs Games</p></div></div>' +
+    items +
+    '<div class="mt-6 px-1"><p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-300">Akun</p>' +
+    '<p class="text-xs text-slate-400 mt-1.5 break-all">' + esc(email) + '</p>' +
+    '<p class="text-xs text-amber-400 mt-1">Akun demo lokal — bukan auth produksi</p></div>' +
+    '<button type="button" data-action="admin-logout" class="mt-6 h-11 px-3 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium flex items-center gap-3">' +
+    '<i data-lucide="log-out" class="w-5 h-5 text-slate-400"></i>Keluar</button>' +
+    '<a href="#/" data-action="admin-view-store" class="mt-2 h-11 px-3 rounded-xl hover:bg-white/5 text-sky-300 text-sm font-medium flex items-center gap-3">' +
+    '<i data-lucide="store" class="w-5 h-5"></i>Lihat Toko</a>' +
+    "</div>";
+  return '<div class="md:flex md:gap-0 -mx-4 sm:-mx-6 lg:-mx-8 px-0">' +
+    /* Sidebar desktop */
+    '<aside class="hidden md:block w-64 shrink-0 bg-[#0B1530] border-r border-[#2E7CF6]/20 min-h-[calc(100vh-4rem)] sticky top-0">' + sidebar + "</aside>" +
+    /* Drawer mobile */
+    '<div id="admin-drawer-overlay" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm hidden" data-action="admin-drawer-close"></div>' +
+    '<aside id="admin-drawer" class="fixed top-0 left-0 bottom-0 z-50 w-64 bg-[#0B1530] border-r border-[#2E7CF6]/20 overflow-y-auto -translate-x-full transition-transform duration-200 md:hidden">' + sidebar + "</aside>" +
+    '<div class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pb-10">' +
+    '<div class="md:hidden sticky top-0 z-30 bg-[#050B1E]/90 backdrop-blur-md border-b border-[#2E7CF6]/20 -mx-4 sm:-mx-6 px-4 py-3 flex items-center gap-3">' +
+    '<button type="button" data-action="admin-drawer-open" aria-label="Buka menu admin" class="w-11 h-11 rounded-xl border border-slate-700 bg-white/5 inline-flex items-center justify-center"><i data-lucide="menu" class="w-5 h-5 text-white"></i></button>' +
+    '<p class="text-base font-bold text-white">Panel Admin</p>' +
+    '<span class="ml-auto inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Demo</span>' +
+    "</div>" +
+    '<div class="pt-4 md:pt-6">' + contentHtml + "</div>" +
+    "</div></div>" +
+    '<div id="admin-modal-root"></div><div id="admin-drawer-root"></div>';
+}
+function openAdminDrawer() {
+  const d = document.getElementById("admin-drawer");
+  const o = document.getElementById("admin-drawer-overlay");
+  if (d) d.classList.remove("-translate-x-full");
+  if (o) o.classList.remove("hidden");
+}
+function closeAdminDrawer() {
+  const d = document.getElementById("admin-drawer");
+  const o = document.getElementById("admin-drawer-overlay");
+  if (d) d.classList.add("-translate-x-full");
+  if (o) o.classList.add("hidden");
+}
+function openAdminModal(html) {
+  const root = document.getElementById("admin-modal-root");
+  if (!root) return;
+  root.innerHTML = '<div class="fixed inset-0 z-50 flex items-center justify-center p-4">' +
+    '<div class="absolute inset-0 bg-black/60 backdrop-blur-sm" data-action="admin-modal-close"></div>' +
+    '<div class="relative w-[calc(100%-2rem)] max-w-lg max-h-[85vh] overflow-y-auto bg-[#16224A] border border-[#2E7CF6]/30 rounded-2xl shadow-2xl p-5">' + html + "</div></div>";
+  refreshIcons();
+}
+function closeAdminModal() {
+  const root = document.getElementById("admin-modal-root");
+  if (root) root.innerHTML = "";
+}
+
+/* ---------- Login admin (S-05) ---------- */
+let adminLoginError = "";
+let adminLoginNotice = "";
+function renderAdminLogin() {
+  setBuyerChrome(false);
+  let h = '<section class="max-w-md mx-auto pt-10 md:pt-16">';
+  h += '<div class="text-center"><img src="logo.png" alt="Langs Games" class="h-14 w-auto mx-auto rounded-xl object-cover object-center">' +
+    '<h1 class="text-2xl font-bold tracking-tight text-white mt-4">Panel Admin</h1>' +
+    '<p class="text-sm text-slate-400 mt-1">Masuk untuk mengelola produk, order, dan laporan.</p></div>';
+  h += '<div class="glass rounded-2xl p-5 md:p-6 mt-6"><form id="admin-login-form" novalidate>';
+  if (adminLoginNotice) {
+    h += '<div class="mb-4 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-sky-300" role="status">' + esc(adminLoginNotice) + "</div>";
+  }
+  if (adminLoginError) {
+    h += '<div class="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300" role="alert">' + esc(adminLoginError) + "</div>";
+  }
+  h += '<div><label for="al-email" class="text-xs font-semibold text-slate-300">Email <span class="text-rose-400">*</span></label>' +
+    '<input id="al-email" type="email" autocomplete="username" placeholder="admin@langs.games"' +
+    ' class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6] rounded-xl text-sm text-white placeholder:text-slate-500"></div>';
+  h += '<div class="mt-4"><label for="al-password" class="text-xs font-semibold text-slate-300">Kata sandi <span class="text-rose-400">*</span></label>' +
+    '<input id="al-password" type="password" autocomplete="current-password" placeholder="••••••••"' +
+    ' class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6] rounded-xl text-sm text-white placeholder:text-slate-500"></div>';
+  h += '<button type="submit" id="btn-admin-login" class="mt-5 w-full h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] active:scale-[0.98] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-[transform,colors] duration-150">' +
+    '<i data-lucide="log-in" class="w-[18px] h-[18px]"></i>Masuk</button>';
+  h += "</form>";
+  h += '<div class="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">' +
+    '<p class="text-xs font-semibold text-amber-300">Akun demo lokal — bukan auth produksi</p>' +
+    '<p class="text-xs text-slate-300 mt-1">Email: <span class="font-mono">admin@langs.games</span><br>Kata sandi: <span class="font-mono">demo</span></p>' +
+    '<p class="text-xs text-slate-400 mt-1">Data admin tersimpan lokal di perangkat ini (Mode Demo). Auth produksi memakai Supabase Auth setelah proyek Supabase dibuat.</p></div>';
+  h += '<p class="text-xs text-slate-400 text-center mt-4"><a href="#/" data-action="admin-view-store" class="text-sky-300 underline underline-offset-2">Kembali ke toko</a></p>';
+  h += "</div></section>";
+  viewEl.innerHTML = h;
+  refreshIcons();
+  const form = document.getElementById("admin-login-form");
+  const btn = document.getElementById("btn-admin-login");
+  form.addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    const email = (document.getElementById("al-email").value || "").trim();
+    const password = document.getElementById("al-password").value || "";
+    if (!email || !password) {
+      adminLoginError = "Email dan kata sandi wajib diisi.";
+      renderAdminLogin();
+      return;
+    }
+    btn.disabled = true;
+    btn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>Memeriksa…';
+    try {
+      await AdminData.login(email, password);
+      adminLoginError = "";
+      adminLoginNotice = "";
+      location.hash = "#/admin";
+    } catch (e) {
+      adminLoginError = (e && e.status === 401) || (e && e.message === "Email atau kata sandi salah")
+        ? "Email atau kata sandi salah"
+        : (e.message || "Tidak bisa masuk. Coba lagi.");
+      if (e && e.status === 429) adminLoginError = "Terlalu banyak percobaan login. Coba lagi dalam satu menit.";
+      renderAdminLogin();
+    }
+  });
+}
+
+function renderAdminDashboard() {
+  viewEl.innerHTML = adminLayout("dashboard",
+    '<h1 class="text-2xl font-bold tracking-tight text-white">Dashboard</h1>' +
+    '<p class="text-sm text-slate-400 mt-1">Ringkasan hari ini — ' + esc(new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })) + "</p>" +
+    '<div id="admin-dash-body" class="mt-5"><div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">' + adminSkeletonCards(4) + "</div>" +
+    '<div class="glass rounded-2xl p-4 mt-4">' + adminSkeletonRows(3) + "</div></div>");
+  refreshIcons();
+  setTimeout(async function () {
+    if ((location.hash || "") !== "#/admin" && (location.hash || "") !== "#/admin/") return;
+    const body = document.getElementById("admin-dash-body");
+    if (!body) return;
+    try {
+      const orders = await AdminData.listOrders({});
+      const balance = await AdminData.getBalance();
+      const today = new Date().toISOString().slice(0, 10);
+      const todayOrders = orders.filter(function (o) { return o.created_at.slice(0, 10) === today; });
+      const todaySuccess = todayOrders.filter(function (o) { return o.status === "success"; });
+      const todayRevenue = todaySuccess.reduce(function (s, o) { return s + Number(o.amount || 0); }, 0);
+      const failedCount = orders.filter(function (o) { return o.status === "failed"; }).length;
+      const stats = [
+        ["receipt-text", "Order hari ini", String(todayOrders.length), "order masuk"],
+        ["wallet", "Omzet hari ini", rp(todayRevenue), todaySuccess.length + " order berhasil"],
+        ["credit-card", "Saldo Digiflazz" + (balance.simulated ? " (simulasi)" : ""), balance.balance != null ? rp(balance.balance) : "—", balance.simulated ? "Saldo contoh, bukan saldo asli" : "Saldo supplier"],
+        ["x-circle", "Order gagal", String(failedCount), "butuh tindak lanjut"]
+      ];
+      let h = '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">';
+      stats.forEach(function (s) {
+        h += '<div class="glass rounded-2xl p-4"><div class="flex items-start justify-between gap-2">' +
+          '<p class="text-xs font-medium text-slate-400">' + esc(s[1]) + '</p>' +
+          '<span class="w-9 h-9 shrink-0 rounded-xl bg-[#2E7CF6]/15 flex items-center justify-center"><i data-lucide="' + s[0] + '" class="w-5 h-5 text-sky-400"></i></span></div>' +
+          '<p class="text-2xl font-bold text-white tabular-nums mt-1">' + esc(s[2]) + '</p>' +
+          '<p class="text-xs text-slate-400 mt-1">' + esc(s[3]) + "</p></div>";
+      });
+      h += "</div>";
+      if (balance.warning) {
+        h += '<div class="mt-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 flex items-start gap-3">' +
+          '<i data-lucide="alert-triangle" class="w-5 h-5 text-rose-400 shrink-0 mt-0.5"></i>' +
+          '<p class="text-sm text-rose-300">' + esc(balance.warning) + "</p></div>";
+      }
+      h += '<div class="mt-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 flex items-start gap-3">' +
+        '<i data-lucide="mail" class="w-5 h-5 text-sky-400 shrink-0 mt-0.5"></i><div>' +
+        '<p class="text-sm font-semibold text-sky-300">Email belum dikonfigurasi</p>' +
+        '<p class="text-xs text-slate-300 mt-0.5">Layanan pengirim email belum dipilih (OQ-7). Notifikasi order baru/gagal hanya dicatat di audit log, tidak dikirim.</p></div></div>';
+      const recent = orders.slice(0, 5);
+      h += '<section class="glass rounded-2xl mt-4"><div class="flex items-center justify-between gap-3 flex-wrap p-4 pb-0">' +
+        '<h2 class="text-lg font-semibold text-white">Order terbaru</h2>' +
+        '<a href="#/admin/order" data-action="admin-nav" class="h-11 px-4 inline-flex items-center rounded-xl text-sm font-medium text-sky-300 hover:bg-white/5">Lihat semua order</a></div>';
+      if (recent.length === 0) {
+        h += '<div class="p-4">' + adminEmpty("receipt-text", "Belum ada order hari ini", "Order yang masuk akan tampil di sini.", "Lihat Semua Order", "admin-goto-orders") + "</div>";
+      } else {
+        h += adminTableWrap('<thead><tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-400 border-b border-slate-400/15">' +
+          '<th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Game</th><th class="px-4 py-3">Produk</th>' +
+          '<th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Waktu</th></tr></thead><tbody>' +
+          recent.map(function (o) {
+            return '<tr class="border-b border-slate-400/10 hover:bg-white/5">' +
+              '<td class="px-4 py-3 font-mono text-sky-300 whitespace-nowrap">' + esc(o.invoice_number) + "</td>" +
+              '<td class="px-4 py-3 text-white whitespace-nowrap">' + esc(o.game_name || o.game_slug) + "</td>" +
+              '<td class="px-4 py-3 text-slate-300 whitespace-nowrap">' + esc(o.product_name) + "</td>" +
+              '<td class="px-4 py-3 text-right font-mono tabular-nums text-white whitespace-nowrap">' + rp(o.amount) + "</td>" +
+              '<td class="px-4 py-3">' + statusPill(o.status) + "</td>" +
+              '<td class="px-4 py-3 text-slate-400 whitespace-nowrap tabular-nums">' + esc(fmtDateTime(new Date(o.created_at).getTime())) + "</td></tr>";
+          }).join("") + "</tbody>");
+      }
+      h += "</section>";
+      body.innerHTML = h;
+      refreshIcons();
+    } catch (e) {
+      body.innerHTML = adminErrorBox(e.message || "Tidak bisa memuat dashboard.");
+      refreshIcons();
+    }
+  }, 250);
+}
+
+/* ---------- Produk & Game (S-07) ---------- */
+var adminProdTab = "produk";
+var adminProdQuery = "";
+var adminCatalogCache = null;
+
+function renderAdminProducts() {
+  viewEl.innerHTML = adminLayout("produk",
+    '<div class="flex items-center justify-between gap-3 flex-wrap"><div><h1 class="text-2xl font-bold tracking-tight text-white">Produk &amp; Game</h1>' +
+    '<p class="text-sm text-slate-400 mt-1">Atur harga jual, SKU Digiflazz, dan status aktif. Perubahan harga hanya berlaku untuk order baru.</p></div>' +
+    '<div class="flex gap-2 flex-wrap">' +
+    '<button type="button" data-action="admin-sync" class="h-11 px-4 inline-flex items-center gap-2 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium whitespace-nowrap"><i data-lucide="refresh-cw" class="w-[18px] h-[18px]"></i>Sinkronisasi Digiflazz</button>' +
+    '<button type="button" data-action="admin-game-add" class="h-11 px-4 inline-flex items-center gap-2 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium whitespace-nowrap"><i data-lucide="plus" class="w-[18px] h-[18px]"></i>Tambah Game</button>' +
+    '<button type="button" data-action="admin-product-add" class="h-11 px-4 inline-flex items-center gap-2 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold whitespace-nowrap"><i data-lucide="plus" class="w-[18px] h-[18px]"></i>Tambah Produk</button>' +
+    "</div></div>" +
+    '<div class="flex gap-2 mt-4" role="tablist" aria-label="Tab katalog">' +
+    '<button type="button" role="tab" data-action="admin-prod-tab" data-tab="produk" class="h-11 px-5 rounded-xl text-sm font-semibold ' + (adminProdTab === "produk" ? "bg-[#1D63D8] text-white" : "border border-slate-700 bg-white/5 text-slate-300") + '">Produk</button>' +
+    '<button type="button" role="tab" data-action="admin-prod-tab" data-tab="game" class="h-11 px-5 rounded-xl text-sm font-semibold ' + (adminProdTab === "game" ? "bg-[#1D63D8] text-white" : "border border-slate-700 bg-white/5 text-slate-300") + '">Game</button>' +
+    "</div>" +
+    '<div class="relative mt-4"><i data-lucide="search" class="w-[18px] h-[18px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>' +
+    '<label for="admin-prod-search" class="sr-only">Cari produk atau game</label>' +
+    '<input id="admin-prod-search" type="text" autocomplete="off" placeholder="Cari produk atau game…" value="' + esc(adminProdQuery) + '"' +
+    ' class="w-full h-11 pl-10 pr-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]"></div>' +
+    '<div id="admin-prod-body" class="mt-4"><div class="glass rounded-2xl p-4">' + adminSkeletonRows(5) + "</div></div>");
+  refreshIcons();
+  const search = document.getElementById("admin-prod-search");
+  if (search) search.addEventListener("input", function () {
+    adminProdQuery = search.value;
+    renderAdminProdTable();
+  });
+  setTimeout(async function () {
+    if ((location.hash || "").indexOf("#/admin/produk") !== 0) return;
+    const body = document.getElementById("admin-prod-body");
+    if (!body) return;
+    try {
+      adminCatalogCache = await AdminData.listCatalog();
+      renderAdminProdTable();
+    } catch (e) {
+      body.innerHTML = adminErrorBox(e.message || "Tidak bisa memuat katalog.");
+      refreshIcons();
+    }
+  }, 250);
+}
+function renderAdminProdTable() {
+  const body = document.getElementById("admin-prod-body");
+  if (!body || !adminCatalogCache) return;
+  const q = adminProdQuery.trim().toLowerCase();
+  if (adminProdTab === "game") {
+    const games = adminCatalogCache.filter(function (g) {
+      return !q || g.name.toLowerCase().indexOf(q) !== -1 || g.slug.toLowerCase().indexOf(q) !== -1;
+    });
+    if (games.length === 0) {
+      body.innerHTML = adminEmpty("package", "Belum ada game", q ? "Tidak ada game yang cocok dengan pencarian." : "Tambah game pertama lewat tombol Tambah Game.", q ? "Tampilkan Semua" : "Tambah Game", q ? "admin-prod-reset" : "admin-game-add");
+      refreshIcons();
+      return;
+    }
+    body.innerHTML = '<div class="glass rounded-2xl">' + adminTableWrap('<thead><tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-400 border-b border-slate-400/15">' +
+      '<th class="px-4 py-3">Game</th><th class="px-4 py-3">Slug</th><th class="px-4 py-3">Populer</th><th class="px-4 py-3">Aktif</th><th class="px-4 py-3 text-right">Urutan</th>' +
+      '<th class="px-4 py-3 sticky right-0 bg-[#0B1530] w-24 text-right">Aksi</th></tr></thead><tbody>' +
+      games.map(function (g) {
+        return '<tr class="border-b border-slate-400/10 hover:bg-white/5">' +
+          '<td class="px-4 py-3 text-white font-medium whitespace-nowrap">' + esc(g.name) + "</td>" +
+          '<td class="px-4 py-3 font-mono text-slate-400 whitespace-nowrap">' + esc(g.slug) + "</td>" +
+          '<td class="px-4 py-3">' + toggleSwitch(!!g.popular, "admin-toggle-game-popular", g.slug, "Tandai populer " + g.name) + "</td>" +
+          '<td class="px-4 py-3">' + toggleSwitch(g.active !== false, "admin-toggle-game-active", g.slug, "Aktifkan " + g.name) + "</td>" +
+          '<td class="px-4 py-3 text-right font-mono tabular-nums text-slate-300">' + (g.sort || 0) + "</td>" +
+          '<td class="px-4 py-3 sticky right-0 bg-[#0B1530] w-24 text-right whitespace-nowrap">' +
+          '<button type="button" data-action="admin-game-delete" data-slug="' + esc(g.slug) + '" aria-label="Hapus ' + esc(g.name) + '" class="w-11 h-11 inline-flex items-center justify-center rounded-xl text-rose-400 hover:bg-rose-500/10"><i data-lucide="trash-2" class="w-5 h-5 pointer-events-none"></i></button></td></tr>';
+      }).join("") + "</tbody>") + "</div>";
+    refreshIcons();
+    return;
+  }
+  /* Tab produk: baris per produk, dikelompokkan per game. */
+  const rows = [];
+  adminCatalogCache.forEach(function (g) {
+    (g.nominals || []).forEach(function (n) {
+      rows.push({ game: g, n: n });
+    });
+  });
+  const filtered = rows.filter(function (r) {
+    if (!q) return true;
+    return r.n.name.toLowerCase().indexOf(q) !== -1 || r.game.name.toLowerCase().indexOf(q) !== -1 ||
+      (r.n.sku || "").toLowerCase().indexOf(q) !== -1;
+  });
+  if (filtered.length === 0) {
+    body.innerHTML = adminEmpty("package", "Belum ada produk", q ? "Tidak ada produk yang cocok dengan pencarian." : "Tambah produk pertama lewat tombol Tambah Produk.", q ? "Tampilkan Semua" : "Tambah Produk", q ? "admin-prod-reset" : "admin-product-add");
+    refreshIcons();
+    return;
+  }
+  body.innerHTML = '<div class="glass rounded-2xl">' + adminTableWrap('<thead><tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-400 border-b border-slate-400/15">' +
+    '<th class="px-4 py-3">Produk</th><th class="px-4 py-3">SKU Digiflazz</th><th class="px-4 py-3 text-right">Harga Modal</th><th class="px-4 py-3 text-right">Harga Jual</th><th class="px-4 py-3">Aktif</th>' +
+    '<th class="px-4 py-3 sticky right-0 bg-[#0B1530] w-24 text-right">Aksi</th></tr></thead><tbody>' +
+    filtered.map(function (r) {
+      const n = r.n;
+      return '<tr class="border-b border-slate-400/10 hover:bg-white/5">' +
+        '<td class="px-4 py-3"><span class="block text-white font-medium whitespace-nowrap">' + esc(n.name) + '</span>' +
+        '<span class="block text-xs text-slate-400 whitespace-nowrap">' + esc(r.game.name) + "</span></td>" +
+        '<td class="px-4 py-3 font-mono text-slate-300 whitespace-nowrap">' + esc(n.sku || "—") + "</td>" +
+        '<td class="px-4 py-3 text-right font-mono tabular-nums text-slate-300 whitespace-nowrap">' + rp(n.costPrice || 0) + "</td>" +
+        '<td class="px-4 py-3 text-right font-mono tabular-nums text-white whitespace-nowrap">' + rp(n.price) + "</td>" +
+        '<td class="px-4 py-3">' + toggleSwitch(!!n.active, "admin-toggle-product", n.key, "Aktifkan produk " + n.name) + "</td>" +
+        '<td class="px-4 py-3 sticky right-0 bg-[#0B1530] w-24 text-right whitespace-nowrap">' +
+        '<button type="button" data-action="admin-product-edit" data-id="' + esc(n.key) + '" data-game="' + esc(r.game.slug) + '" aria-label="Ubah ' + esc(n.name) + '" class="w-11 h-11 inline-flex items-center justify-center rounded-xl text-sky-300 hover:bg-white/5"><i data-lucide="pencil" class="w-5 h-5 pointer-events-none"></i></button>' +
+        '<button type="button" data-action="admin-product-delete" data-id="' + esc(n.key) + '" aria-label="Hapus ' + esc(n.name) + '" class="w-11 h-11 inline-flex items-center justify-center rounded-xl text-rose-400 hover:bg-rose-500/10"><i data-lucide="trash-2" class="w-5 h-5 pointer-events-none"></i></button></td></tr>';
+    }).join("") + "</tbody>") + "</div>";
+  refreshIcons();
+}
+function openProductModal(existing) {
+  const games = adminCatalogCache || [];
+  const ex = existing || null;
+  const gameOptions = games.map(function (g) {
+    return '<option value="' + esc(g.slug) + '"' + (ex && ex.gameSlug === g.slug ? " selected" : "") + ' class="bg-[#0B1530]">' + esc(g.name) + "</option>";
+  }).join("");
+  openAdminModal(
+    '<div class="flex items-start justify-between gap-3"><h2 class="text-lg font-semibold text-white">' + (ex ? "Ubah Produk" : "Tambah Produk") + '</h2>' +
+    '<button type="button" data-action="admin-modal-close" aria-label="Tutup" class="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-300 hover:bg-white/5"><i data-lucide="x" class="w-5 h-5"></i></button></div>' +
+    '<form id="admin-product-form" novalidate class="mt-4 space-y-4">' +
+    '<div><label for="pf-game" class="text-xs font-semibold text-slate-300">Game <span class="text-rose-400">*</span></label>' +
+    '<select id="pf-game" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]">' + gameOptions + "</select></div>" +
+    '<div><label for="pf-name" class="text-xs font-semibold text-slate-300">Nama produk <span class="text-rose-400">*</span></label>' +
+    '<input id="pf-name" type="text" value="' + esc(ex ? ex.name : "") + '" placeholder="Contoh: 86 Diamond" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]">' +
+    '<p id="err-pf-name" class="text-xs text-rose-400 mt-1 min-h-[1rem]"></p></div>' +
+    '<div><label for="pf-sku" class="text-xs font-semibold text-slate-300">Kode SKU Digiflazz</label>' +
+    '<input id="pf-sku" type="text" value="' + esc(ex ? ex.sku : "") + '" placeholder="Contoh: ML86" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 font-mono focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]">' +
+    '<p class="text-xs text-slate-400 mt-1">Wajib diisi bila produk diaktifkan.</p><p id="err-pf-sku" class="text-xs text-rose-400 mt-1 min-h-[1rem]"></p></div>' +
+    '<div class="grid grid-cols-2 gap-3"><div><label for="pf-cost" class="text-xs font-semibold text-slate-300">Harga modal (Rp)</label>' +
+    '<input id="pf-cost" type="number" min="0" step="1" value="' + (ex ? (ex.costPrice || 0) : "") + '" placeholder="0" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 font-mono focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]"></div>' +
+    '<div><label for="pf-sell" class="text-xs font-semibold text-slate-300">Harga jual (Rp) <span class="text-rose-400">*</span></label>' +
+    '<input id="pf-sell" type="number" min="1" step="1" value="' + (ex ? ex.price : "") + '" placeholder="22000" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 font-mono focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]">' +
+    '<p id="err-pf-sell" class="text-xs text-rose-400 mt-1 min-h-[1rem]"></p></div></div>' +
+    '<label class="flex items-center gap-3 text-sm text-slate-200"><input id="pf-active" type="checkbox"' + (ex ? (ex.active ? " checked" : "") : " checked") + ' class="w-5 h-5 accent-[#2E7CF6]">Produk aktif (bisa dibeli pembeli)</label>' +
+    '<div class="flex gap-2 pt-1"><button type="button" data-action="admin-modal-close" class="flex-1 h-11 px-5 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium">Batal</button>' +
+    '<button type="submit" class="flex-1 h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold">Simpan Produk</button></div>' +
+    "</form>");
+  const form = document.getElementById("admin-product-form");
+  form.addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    const name = (document.getElementById("pf-name").value || "").trim();
+    const sku = (document.getElementById("pf-sku").value || "").trim();
+    const costPrice = Number(document.getElementById("pf-cost").value || 0);
+    const sellPrice = Number(document.getElementById("pf-sell").value || 0);
+    const active = document.getElementById("pf-active").checked;
+    const gameSlug = document.getElementById("pf-game").value;
+    let bad = false;
+    fieldError("err-pf-name", "");
+    fieldError("err-pf-sku", "");
+    fieldError("err-pf-sell", "");
+    if (!name) { fieldError("err-pf-name", "Nama produk wajib diisi."); bad = true; }
+    if (!sellPrice || sellPrice <= 0) { fieldError("err-pf-sell", "Harga jual harus lebih dari Rp0."); bad = true; }
+    if (active && !sku) { fieldError("err-pf-sku", "Isi kode SKU Digiflazz sebelum mengaktifkan produk."); bad = true; }
+    if (bad) return;
+    try {
+      await AdminData.saveProduct({
+        key: ex ? ex.key : null, gameSlug: gameSlug, name: name, sku: sku,
+        costPrice: costPrice, sellPrice: sellPrice, active: active
+      });
+      closeAdminModal();
+      showToast(ex ? "Produk diperbarui." : "Produk ditambahkan (periksa harga jual sebelum mengaktifkan).", "info");
+      route();
+    } catch (e) {
+      const errs = (e.data && e.data.errors) || {};
+      if (errs.sell_price) fieldError("err-pf-sell", errs.sell_price);
+      if (errs.digiflazz_sku) fieldError("err-pf-sku", errs.digiflazz_sku);
+      if (!errs.sell_price && !errs.digiflazz_sku) showToast(e.message || "Tidak bisa menyimpan produk.", "error");
+    }
+  });
+}
+function openGameModal() {
+  openAdminModal(
+    '<div class="flex items-start justify-between gap-3"><h2 class="text-lg font-semibold text-white">Tambah Game</h2>' +
+    '<button type="button" data-action="admin-modal-close" aria-label="Tutup" class="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-300 hover:bg-white/5"><i data-lucide="x" class="w-5 h-5"></i></button></div>' +
+    '<form id="admin-game-form" novalidate class="mt-4 space-y-4">' +
+    '<div><label for="gf-name" class="text-xs font-semibold text-slate-300">Nama game <span class="text-rose-400">*</span></label>' +
+    '<input id="gf-name" type="text" placeholder="Contoh: Genshin Impact" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]">' +
+    '<p id="err-gf-name" class="text-xs text-rose-400 mt-1 min-h-[1rem]"></p></div>' +
+    '<div><label for="gf-publisher" class="text-xs font-semibold text-slate-300">Penerbit</label>' +
+    '<input id="gf-publisher" type="text" placeholder="Contoh: HoYoverse" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]"></div>' +
+    '<div><label for="gf-category" class="text-xs font-semibold text-slate-300">Kategori</label>' +
+    '<select id="gf-category" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]">' +
+    ["MOBA", "Battle Royale", "RPG", "FPS", "Sandbox", "Lainnya"].map(function (c) { return '<option class="bg-[#0B1530]">' + c + "</option>"; }).join("") + "</select></div>" +
+    '<label class="flex items-center gap-3 text-sm text-slate-200"><input id="gf-popular" type="checkbox" class="w-5 h-5 accent-[#2E7CF6]">Tampilkan di Popular Games</label>' +
+    '<div class="flex gap-2 pt-1"><button type="button" data-action="admin-modal-close" class="flex-1 h-11 px-5 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium">Batal</button>' +
+    '<button type="submit" class="flex-1 h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold">Simpan Game</button></div>' +
+    "</form>");
+  const form = document.getElementById("admin-game-form");
+  form.addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    const name = (document.getElementById("gf-name").value || "").trim();
+    if (!name) { fieldError("err-gf-name", "Nama game wajib diisi."); return; }
+    try {
+      await AdminData.saveGame({
+        name: name, publisher: (document.getElementById("gf-publisher").value || "").trim(),
+        category: document.getElementById("gf-category").value,
+        popular: document.getElementById("gf-popular").checked, active: true
+      });
+      closeAdminModal();
+      showToast("Game ditambahkan.", "info");
+      route();
+    } catch (e) {
+      showToast(e.message || "Tidak bisa menyimpan game.", "error");
+    }
+  });
+}
+function openConfirmModal(title, desc, confirmLabel, confirmAction, confirmId) {
+  openAdminModal(
+    '<div class="flex items-start gap-3"><i data-lucide="alert-triangle" class="w-6 h-6 text-rose-400 shrink-0 mt-0.5"></i>' +
+    '<div><h2 class="text-lg font-semibold text-white">' + esc(title) + '</h2>' +
+    '<p class="text-sm text-slate-300 mt-1 leading-relaxed">' + esc(desc) + "</p></div></div>" +
+    '<div class="flex gap-2 mt-5"><button type="button" data-action="admin-modal-close" class="flex-1 h-11 px-5 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium">Batal</button>' +
+    '<button type="button" data-action="' + confirmAction + '" data-id="' + esc(confirmId || "") + '" data-slug="' + esc(confirmId || "") + '" class="flex-1 h-11 px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-medium">' + esc(confirmLabel) + "</button></div>");
+}
+
+/* ---------- Order admin (S-08) ---------- */
+var adminOrderFilter = { status: "", game: "", from: "", to: "", q: "" };
+var adminOrdersCache = [];
+var adminDrawerInvoice = null;
+
+function renderAdminOrders() {
+  viewEl.innerHTML = adminLayout("order",
+    '<h1 class="text-2xl font-bold tracking-tight text-white">Order</h1>' +
+    '<p class="text-sm text-slate-400 mt-1">Daftar order terbaru di atas. Klik Detail untuk melihat lengkap dan kirim ulang.</p>' +
+    '<section class="glass rounded-2xl p-4 mt-4"><div class="grid grid-cols-2 md:grid-cols-4 gap-3">' +
+    '<div><label for="ao-status" class="text-xs font-semibold text-slate-300">Status</label>' +
+    '<select id="ao-status" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]">' +
+    '<option value="" class="bg-[#0B1530]">Semua status</option>' +
+    [["pending_payment", "Menunggu Bayar"], ["paid", "Terbayar"], ["processing", "Diproses"], ["success", "Berhasil"], ["failed", "Gagal"], ["expired", "Kedaluwarsa"], ["refunded", "Refund"]].map(function (s) {
+      return '<option value="' + s[0] + '" class="bg-[#0B1530]"' + (adminOrderFilter.status === s[0] ? " selected" : "") + ">" + s[1] + "</option>";
+    }).join("") + "</select></div>" +
+    '<div><label for="ao-game" class="text-xs font-semibold text-slate-300">Game</label>' +
+    '<select id="ao-game" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]">' +
+    '<option value="" class="bg-[#0B1530]">Semua game</option>' +
+    DEMO_GAMES.map(function (g) {
+      return '<option value="' + esc(g.slug) + '" class="bg-[#0B1530]"' + (adminOrderFilter.game === g.slug ? " selected" : "") + ">" + esc(g.name) + "</option>";
+    }).join("") + "</select></div>" +
+    '<div><label for="ao-from" class="text-xs font-semibold text-slate-300">Dari tanggal</label>' +
+    '<input id="ao-from" type="date" value="' + esc(adminOrderFilter.from) + '" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]"></div>' +
+    '<div><label for="ao-to" class="text-xs font-semibold text-slate-300">Sampai tanggal</label>' +
+    '<input id="ao-to" type="date" value="' + esc(adminOrderFilter.to) + '" class="mt-1.5 w-full h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]"></div>' +
+    '</div><div class="flex gap-2 mt-3 flex-wrap"><div class="relative flex-1 min-w-[200px]"><i data-lucide="search" class="w-[18px] h-[18px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>' +
+    '<label for="ao-q" class="sr-only">Cari invoice</label>' +
+    '<input id="ao-q" type="text" autocomplete="off" placeholder="Cari nomor invoice…" value="' + esc(adminOrderFilter.q) + '" class="w-full h-11 pl-10 pr-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]"></div>' +
+    '<button type="button" data-action="admin-order-apply" class="h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold whitespace-nowrap">Terapkan Filter</button>' +
+    '<button type="button" data-action="admin-order-reset" class="h-11 px-5 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium whitespace-nowrap">Reset Filter</button>' +
+    "</div></section>" +
+    '<div id="admin-orders-body" class="mt-4"><div class="glass rounded-2xl p-4">' + adminSkeletonRows(5) + "</div></div>");
+  refreshIcons();
+  const bind = function (id, key, evt) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener(evt || "change", function () { adminOrderFilter[key] = el.value; });
+  };
+  bind("ao-status", "status");
+  bind("ao-game", "game");
+  bind("ao-from", "from");
+  bind("ao-to", "to");
+  bind("ao-q", "q", "input");
+  setTimeout(async function () {
+    if ((location.hash || "").indexOf("#/admin/order") !== 0) return;
+    const body = document.getElementById("admin-orders-body");
+    if (!body) return;
+    try {
+      adminOrdersCache = await AdminData.listOrders(adminOrderFilter);
+      renderAdminOrdersTable();
+    } catch (e) {
+      body.innerHTML = adminErrorBox(e.message || "Tidak bisa memuat order.");
+      refreshIcons();
+    }
+  }, 250);
+}
+function renderAdminOrdersTable() {
+  const body = document.getElementById("admin-orders-body");
+  if (!body) return;
+  if (adminOrdersCache.length === 0) {
+    const anyFilter = adminOrderFilter.status || adminOrderFilter.game || adminOrderFilter.from || adminOrderFilter.to || adminOrderFilter.q;
+    body.innerHTML = adminEmpty("receipt-text", "Tidak ada order pada filter ini",
+      anyFilter ? "Coba ubah filter atau reset untuk melihat semua order." : "Order yang masuk akan tampil di sini.",
+      anyFilter ? "Reset Filter" : "", anyFilter ? "admin-order-reset" : "");
+    refreshIcons();
+    return;
+  }
+  body.innerHTML = '<div class="glass rounded-2xl">' + adminTableWrap('<thead><tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-400 border-b border-slate-400/15">' +
+    '<th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Game</th><th class="px-4 py-3">Produk</th><th class="px-4 py-3">User ID</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Waktu</th>' +
+    '<th class="px-4 py-3 sticky right-0 bg-[#0B1530] w-24 text-right">Aksi</th></tr></thead><tbody>' +
+    adminOrdersCache.map(function (o) {
+      return '<tr class="border-b border-slate-400/10 hover:bg-white/5">' +
+        '<td class="px-4 py-3 font-mono text-sky-300 whitespace-nowrap">' + esc(o.invoice_number) + "</td>" +
+        '<td class="px-4 py-3 text-white whitespace-nowrap">' + esc(o.game_name || o.game_slug) + "</td>" +
+        '<td class="px-4 py-3 text-slate-300 whitespace-nowrap">' + esc(o.product_name) + "</td>" +
+        '<td class="px-4 py-3 font-mono text-slate-300 whitespace-nowrap">' + esc(o.user_id_game) + (o.server_id ? " (" + esc(o.server_id) + ")" : "") + "</td>" +
+        '<td class="px-4 py-3 text-slate-300 whitespace-nowrap">' + esc(methodLabel(o.payment_method)) + "</td>" +
+        '<td class="px-4 py-3">' + statusPill(o.status) + "</td>" +
+        '<td class="px-4 py-3 text-slate-400 whitespace-nowrap tabular-nums">' + esc(fmtDateTime(new Date(o.created_at).getTime())) + "</td>" +
+        '<td class="px-4 py-3 sticky right-0 bg-[#0B1530] w-24 text-right whitespace-nowrap">' +
+        '<button type="button" data-action="admin-order-detail" data-invoice="' + esc(o.invoice_number) + '" class="h-11 px-4 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold whitespace-nowrap">Detail</button></td></tr>';
+    }).join("") + "</tbody>") + "</div>";
+  refreshIcons();
+}
+async function refreshAdminDrawer() {
+  if (!adminDrawerInvoice) return;
+  openAdminOrderDrawer(adminDrawerInvoice, true);
+}
+async function openAdminOrderDrawer(invoice, keepOpen) {
+  adminDrawerInvoice = invoice;
+  const root = document.getElementById("admin-drawer-root");
+  if (!root) return;
+  root.innerHTML = '<div class="fixed inset-0 z-50">' +
+    '<div class="absolute inset-0 bg-black/60 backdrop-blur-sm" data-action="admin-order-drawer-close"></div>' +
+    '<aside class="absolute top-0 right-0 bottom-0 w-full max-w-md bg-[#0B1530] border-l border-[#2E7CF6]/30 overflow-y-auto p-5" role="dialog" aria-label="Detail order">' +
+    '<div class="flex items-center justify-between gap-3"><h2 class="text-lg font-semibold text-white">Detail Order</h2>' +
+    '<button type="button" data-action="admin-order-drawer-close" aria-label="Tutup detail" class="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-300 hover:bg-white/5"><i data-lucide="x" class="w-5 h-5"></i></button></div>' +
+    '<div class="mt-4 space-y-3"><div class="h-11 rounded-xl animate-pulse bg-white/5"></div><div class="h-11 rounded-xl animate-pulse bg-white/5"></div><div class="h-11 rounded-xl animate-pulse bg-white/5"></div></div>' +
+    "</aside></div>";
+  refreshIcons();
+  let order = null;
+  try {
+    order = await AdminData.getOrder(invoice);
+  } catch (e) {
+    order = null;
+  }
+  const panel = root.querySelector("aside");
+  if (!panel) return;
+  if (!order) {
+    panel.innerHTML = '<div class="flex items-center justify-between gap-3"><h2 class="text-lg font-semibold text-white">Detail Order</h2>' +
+      '<button type="button" data-action="admin-order-drawer-close" aria-label="Tutup detail" class="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-300 hover:bg-white/5"><i data-lucide="x" class="w-5 h-5"></i></button></div>' +
+      adminEmpty("receipt-text", "Order tidak ditemukan", "Nomor invoice " + invoice + " tidak ditemukan.", "", "");
+    refreshIcons();
+    return;
+  }
+  const row = function (k, v) { return '<div class="flex items-start justify-between gap-3 py-2 border-b border-slate-400/10"><dt class="text-slate-400 text-sm">' + k + '</dt><dd class="text-white text-sm font-medium text-right">' + v + "</dd></div>"; };
+  let h = '<div class="flex items-center justify-between gap-3"><h2 class="text-lg font-semibold text-white">Detail Order</h2>' +
+    '<button type="button" data-action="admin-order-drawer-close" aria-label="Tutup detail" class="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-300 hover:bg-white/5"><i data-lucide="x" class="w-5 h-5"></i></button></div>';
+  h += '<div class="flex items-center gap-3 mt-4 flex-wrap">' + statusPill(order.status) +
+    '<span class="font-mono text-sky-300 text-sm">' + esc(order.invoice_number) + "</span></div>";
+  h += '<dl class="mt-3">';
+  h += row("Game", esc(order.game_name || order.game_slug));
+  h += row("Produk", esc(order.product_name));
+  h += row("User ID", '<span class="font-mono">' + esc(order.user_id_game) + (order.server_id ? " (" + esc(order.server_id) + ")" : "") + "</span>");
+  h += row("WhatsApp", '<span class="font-mono">' + esc(order.wa_number || "—") + "</span>");
+  h += row("Metode bayar", esc(methodLabel(order.payment_method)));
+  h += row("Total bayar", '<span class="tabular-nums">' + rp(order.amount) + "</span>");
+  h += row("Harga modal", '<span class="tabular-nums">' + rp(order.cost_price || 0) + "</span>");
+  h += row("Dibuat", esc(fmtDateTime(new Date(order.created_at).getTime())));
+  if (order.paid_at) h += row("Terbayar", esc(fmtDateTime(new Date(order.paid_at).getTime())));
+  if (order.delivered_at) h += row("Terkirim", esc(fmtDateTime(new Date(order.delivered_at).getTime())));
+  h += row("Percobaan kirim", '<span class="tabular-nums">' + (order.attempts || 0) + "x</span>");
+  h += "</dl>";
+  h += '<div class="mt-4 rounded-2xl border border-slate-400/15 bg-white/5 p-4"><p class="text-xs font-semibold text-slate-300">Jejak Digiflazz</p>' +
+    '<p class="text-sm text-slate-300 mt-2">trx_id: <span class="font-mono text-sky-300">' + esc(order.digiflazz_trx_id || "—") + "</span></p>" +
+    '<p class="text-sm text-slate-300 mt-1">Pesan: ' + esc(order.digiflazz_message || "—") + "</p></div>";
+  h += '<div class="flex flex-col gap-2 mt-5">';
+  if (order.status === "failed" || order.status === "processing") {
+    h += '<button type="button" data-action="admin-resend" data-invoice="' + esc(order.invoice_number) + '" class="h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold inline-flex items-center justify-center gap-2"><i data-lucide="refresh-cw" class="w-[18px] h-[18px]"></i>Kirim Ulang</button>';
+  }
+  if (order.status !== "refunded" && order.status !== "success") {
+    h += '<button type="button" data-action="admin-refund-open" data-invoice="' + esc(order.invoice_number) + '" class="h-11 px-5 rounded-xl border border-rose-500/40 hover:bg-rose-500/10 text-rose-300 text-sm font-medium inline-flex items-center justify-center gap-2"><i data-lucide="rotate-ccw" class="w-[18px] h-[18px]"></i>Tandai Refund</button>';
+  }
+  h += '<a href="' + waLinkWithInvoice(order.invoice_number) + '" target="_blank" rel="noopener" class="h-11 px-5 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium inline-flex items-center justify-center gap-2"><i data-lucide="message-circle" class="w-[18px] h-[18px]"></i>Hubungi Pembeli (WA)</a>';
+  h += "</div>";
+  panel.innerHTML = h;
+  refreshIcons();
+}
+function closeAdminOrderDrawer() {
+  adminDrawerInvoice = null;
+  const root = document.getElementById("admin-drawer-root");
+  if (root) root.innerHTML = "";
+}
+function openRefundModal(invoice) {
+  openAdminModal(
+    '<div class="flex items-start justify-between gap-3"><h2 class="text-lg font-semibold text-white">Tandai Refund</h2>' +
+    '<button type="button" data-action="admin-modal-close" aria-label="Tutup" class="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-300 hover:bg-white/5"><i data-lucide="x" class="w-5 h-5"></i></button></div>' +
+    '<p class="text-sm text-slate-300 mt-2">Order <span class="font-mono text-sky-300">' + esc(invoice) + '</span> akan ditandai <span class="font-semibold text-white">Refund</span>. Perubahan ini tercatat di audit log.</p>' +
+    '<form id="admin-refund-form" novalidate class="mt-4">' +
+    '<label for="rf-note" class="text-xs font-semibold text-slate-300">Catatan refund <span class="text-rose-400">*</span></label>' +
+    '<textarea id="rf-note" rows="3" placeholder="Contoh: Uang dikembalikan via DANA, 8 Des 2026." class="mt-1.5 w-full px-3 py-2.5 bg-white/5 border border-slate-700 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]"></textarea>' +
+    '<p id="err-rf-note" class="text-xs text-rose-400 mt-1 min-h-[1rem]"></p>' +
+    '<div class="flex gap-2 mt-3"><button type="button" data-action="admin-modal-close" class="flex-1 h-11 px-5 rounded-xl border border-[#2E7CF6]/40 hover:bg-white/5 text-slate-200 text-sm font-medium">Batal</button>' +
+    '<button type="submit" class="flex-1 h-11 px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-medium">Tandai Refund</button></div>' +
+    "</form>");
+  const form = document.getElementById("admin-refund-form");
+  form.addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    const note = (document.getElementById("rf-note").value || "").trim();
+    if (!note) { fieldError("err-rf-note", "Catatan refund wajib diisi."); return; }
+    try {
+      await AdminData.refundOrder(invoice, note);
+      closeAdminModal();
+      showToast("Order ditandai refund.", "info");
+      if (adminDrawerInvoice) refreshAdminDrawer();
+      if ((location.hash || "").indexOf("#/admin/order") === 0) {
+        adminOrdersCache = await AdminData.listOrders(adminOrderFilter);
+        renderAdminOrdersTable();
+      }
+    } catch (e) {
+      showToast(e.message || "Tidak bisa menandai refund.", "error");
+    }
+  });
+}
+
+/* ---------- Laporan (S-08) ---------- */
+var adminReportPreset = "7";
+var adminReportFrom = "";
+var adminReportTo = "";
+function reportRangeForPreset() {
+  const today = new Date();
+  const iso = function (d) { return d.toISOString().slice(0, 10); };
+  if (adminReportPreset === "today") return { from: iso(today), to: iso(today) };
+  if (adminReportPreset === "30") {
+    const d = new Date(today.getTime() - 29 * 24 * 60 * 60 * 1000);
+    return { from: iso(d), to: iso(today) };
+  }
+  if (adminReportPreset === "custom") return { from: adminReportFrom, to: adminReportTo };
+  const d = new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000);
+  return { from: iso(d), to: iso(today) };
+}
+function renderAdminReports() {
+  const range = reportRangeForPreset();
+  const presets = [["today", "Hari ini"], ["7", "7 hari"], ["30", "30 hari"], ["custom", "Rentang tanggal"]];
+  viewEl.innerHTML = adminLayout("laporan",
+    '<div class="flex items-center justify-between gap-3 flex-wrap"><div><h1 class="text-2xl font-bold tracking-tight text-white">Laporan Penjualan</h1>' +
+    '<p class="text-sm text-slate-400 mt-1">Periode maksimal 90 hari.</p></div>' +
+    '<button type="button" data-action="admin-export-csv" class="h-11 px-4 inline-flex items-center gap-2 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold whitespace-nowrap"><i data-lucide="download" class="w-[18px] h-[18px]"></i>Ekspor CSV</button></div>' +
+    '<div class="flex gap-2 mt-4 flex-wrap" role="group" aria-label="Pilih periode">' +
+    presets.map(function (p) {
+      const on = adminReportPreset === p[0];
+      return '<button type="button" data-action="admin-report-preset" data-preset="' + p[0] + '" class="h-11 px-4 rounded-full text-sm font-medium whitespace-nowrap ' +
+        (on ? "bg-[#1D63D8] text-white" : "border border-slate-700 bg-white/5 text-slate-300 hover:bg-white/10") + '">' + p[1] + "</button>";
+    }).join("") + "</div>" +
+    (adminReportPreset === "custom"
+      ? '<div class="flex gap-2 mt-3 flex-wrap items-end"><div><label for="ar-from" class="text-xs font-semibold text-slate-300">Dari tanggal</label>' +
+        '<input id="ar-from" type="date" value="' + esc(adminReportFrom) + '" class="mt-1.5 h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]"></div>' +
+        '<div><label for="ar-to" class="text-xs font-semibold text-slate-300">Sampai tanggal</label>' +
+        '<input id="ar-to" type="date" value="' + esc(adminReportTo) + '" class="mt-1.5 h-11 px-3 bg-white/5 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#2E7CF6]"></div>' +
+        '<button type="button" data-action="admin-report-apply" class="h-11 px-5 rounded-xl bg-[#1D63D8] hover:bg-[#2E7CF6] text-white text-sm font-semibold">Terapkan</button></div>'
+      : "") +
+    '<div id="admin-report-body" class="mt-5"><div class="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">' + adminSkeletonCards(3) + "</div>" +
+    '<div class="glass rounded-2xl p-4 mt-4">' + adminSkeletonRows(4) + "</div></div>");
+  refreshIcons();
+  setTimeout(async function () {
+    if ((location.hash || "").indexOf("#/admin/laporan") !== 0) return;
+    const body = document.getElementById("admin-report-body");
+    if (!body) return;
+    try {
+      const s = await AdminData.reportSummary(range.from, range.to);
+      const cards = [
+        ["wallet", "Omzet", rp(s.revenue), s.success_orders + " order sukses"],
+        ["trending-up", "Keuntungan", rp(s.profit), "Harga jual − harga modal"],
+        ["check-circle-2", "Order sukses", String(s.success_orders), "dari " + s.total_orders + " order"]
+      ];
+      let h = '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">';
+      cards.forEach(function (c) {
+        h += '<div class="glass rounded-2xl p-4"><div class="flex items-start justify-between gap-2">' +
+          '<p class="text-xs font-medium text-slate-400">' + esc(c[1]) + '</p>' +
+          '<span class="w-9 h-9 shrink-0 rounded-xl bg-[#2E7CF6]/15 flex items-center justify-center"><i data-lucide="' + c[0] + '" class="w-5 h-5 text-sky-400"></i></span></div>' +
+          '<p class="text-2xl font-bold text-white tabular-nums mt-1">' + esc(c[2]) + '</p>' +
+          '<p class="text-xs text-slate-400 mt-1">' + esc(c[3]) + "</p></div>";
+      });
+      h += "</div>";
+      /* Grafik batang CSS per hari. */
+      const maxRev = Math.max.apply(null, s.per_day.map(function (d) { return d.revenue; }).concat([1]));
+      h += '<section class="glass rounded-2xl p-4 md:p-6 mt-4"><h2 class="text-lg font-semibold text-white">Penjualan per hari</h2>' +
+        '<p class="text-xs text-slate-400 mt-0.5">' + esc(s.from) + " s.d. " + esc(s.to) + "</p>";
+      if (s.success_orders === 0) {
+        h += '<div class="mt-4">' + adminEmpty("bar-chart-3", "Belum ada penjualan pada periode ini", "Angka di bawah tetap 0 — bukan error. Coba periode lain.", "", "") + "</div>";
+      } else {
+        h += '<div class="flex items-end gap-1.5 mt-5 h-40" role="img" aria-label="Grafik batang penjualan per hari">';
+        s.per_day.forEach(function (d, i) {
+          const pct = Math.max(d.revenue > 0 ? 6 : 2, Math.round((d.revenue / maxRev) * 100));
+          const best = d.revenue === maxRev && d.revenue > 0;
+          h += '<div class="flex-1 flex flex-col items-center gap-1.5 min-w-0" title="' + esc(d.date) + ": " + d.orders + " order, " + rp(d.revenue) + '">' +
+            '<span class="text-[10px] text-slate-400 tabular-nums whitespace-nowrap">' + (d.revenue > 0 ? rp(d.revenue) : "") + "</span>" +
+            '<div class="w-full rounded-t-md ' + (best ? "bg-sky-400" : "bg-[#2E7CF6]") + '" style="height:' + pct + '%"></div>' +
+            '<span class="text-[10px] text-slate-400 tabular-nums">' + esc(d.date.slice(5)) + "</span></div>";
+        });
+        h += "</div>";
+      }
+      h += "</section>";
+      const rankList = function (title, items, labelKey) {
+        let out = '<section class="glass rounded-2xl p-4 md:p-6 mt-4"><h2 class="text-lg font-semibold text-white">' + esc(title) + "</h2>";
+        if (!items || items.length === 0) {
+          out += '<p class="text-sm text-slate-400 mt-2">Belum ada data pada periode ini.</p>';
+        } else {
+          out += '<ol class="mt-3 space-y-2">' + items.slice(0, 5).map(function (it, i) {
+            return '<li class="flex items-center justify-between gap-3 text-sm"><span class="text-slate-300"><span class="text-slate-500 tabular-nums">' + (i + 1) + ".</span> " + esc(it[labelKey]) + '</span>' +
+              '<span class="text-white font-medium whitespace-nowrap"><span class="tabular-nums">' + it.orders + "</span> order • <span class=\"tabular-nums\">" + rp(it.revenue) + "</span></span></li>";
+          }).join("") + "</ol>";
+        }
+        return out + "</section>";
+      };
+      h += '<div class="grid md:grid-cols-2 gap-4">' + rankList("Game terlaris", s.per_game, "game") + rankList("Produk terlaris", s.per_product, "product") + "</div>";
+      h += '<section class="glass rounded-2xl p-4 md:p-6 mt-4"><h2 class="text-lg font-semibold text-white">Order gagal</h2>';
+      if (!s.failed_list || s.failed_list.length === 0) {
+        h += '<p class="text-sm text-slate-400 mt-2">Tidak ada order gagal pada periode ini.</p>';
+      } else {
+        h += '<ul class="mt-3 space-y-2">' + s.failed_list.map(function (f) {
+          return '<li class="rounded-xl border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-sm"><span class="font-mono text-sky-300">' + esc(f.invoice) + '</span> <span class="text-slate-300">— ' + esc(f.game) + " " + esc(f.product) + '</span><span class="block text-rose-300 mt-0.5">' + esc(f.reason) + "</span></li>";
+        }).join("") + "</ul>";
+      }
+      h += "</section>";
+      body.innerHTML = h;
+      refreshIcons();
+    } catch (e) {
+      body.innerHTML = adminErrorBox(e.message || "Tidak bisa memuat laporan.");
+      refreshIcons();
+    }
+  }, 250);
+}
+
+/* ---------- Router Modul 3 ---------- */
+function routeModule3(page, parts) {
+  const sub = parts[1] || "";
+  closeAdminOrderDrawer();
+  closeAdminDrawer();
+  if (sub === "login") {
+    if (adminSession()) { location.hash = "#/admin"; return; }
+    renderAdminLogin();
+    return;
+  }
+  if (!adminSession()) {
+    adminLoginNotice = "Sesi berakhir, silakan login lagi.";
+    location.hash = "#/admin/login";
+    return;
+  }
+  if (sub === "produk") { renderAdminProducts(); return; }
+  if (sub === "order") { renderAdminOrders(); return; }
+  if (sub === "laporan") { renderAdminReports(); return; }
+  renderAdminDashboard();
+}
+
+/* ---------- Aksi admin (delegasi klik) ---------- */
+document.addEventListener("click", function (e) {
+  const t = e.target.closest("[data-action]");
+  if (!t) return;
+  const action = t.dataset.action;
+  if (action === "admin-logout") {
+    adminLogout();
+  } else if (action === "admin-drawer-open") {
+    openAdminDrawer();
+  } else if (action === "admin-drawer-close") {
+    closeAdminDrawer();
+  } else if (action === "admin-modal-close") {
+    closeAdminModal();
+  } else if (action === "admin-retry") {
+    route();
+  } else if (action === "admin-goto-orders") {
+    location.hash = "#/admin/order";
+  } else if (action === "admin-nav" || action === "admin-view-store") {
+    closeAdminDrawer();
+  } else if (action === "admin-prod-tab") {
+    adminProdTab = t.dataset.tab;
+    renderAdminProdTable();
+    document.querySelectorAll('[data-action="admin-prod-tab"]').forEach(function (b) {
+      const on = b.dataset.tab === adminProdTab;
+      b.classList.toggle("bg-[#1D63D8]", on);
+      b.classList.toggle("text-white", on);
+      b.classList.toggle("border", !on);
+      b.classList.toggle("border-slate-700", !on);
+      b.classList.toggle("bg-white/5", !on);
+      b.classList.toggle("text-slate-300", !on);
+    });
+  } else if (action === "admin-prod-reset") {
+    adminProdQuery = "";
+    const s = document.getElementById("admin-prod-search");
+    if (s) s.value = "";
+    renderAdminProdTable();
+  } else if (action === "admin-product-add") {
+    openProductModal(null);
+  } else if (action === "admin-product-edit") {
+    const key = t.dataset.id;
+    const gameSlug = t.dataset.game;
+    let found = null;
+    (adminCatalogCache || []).forEach(function (g) {
+      (g.nominals || []).forEach(function (n) {
+        if (n.key === key) found = { key: key, gameSlug: gameSlug, name: n.name, sku: n.sku, costPrice: n.costPrice, price: n.price, active: n.active };
+      });
+    });
+    if (found) openProductModal(found);
+  } else if (action === "admin-product-delete") {
+    openConfirmModal("Hapus produk?", "Produk yang dihapus tidak tampil di katalog dan tidak bisa dibeli lagi. Order lama tidak terpengaruh.", "Hapus Produk", "admin-product-delete-confirm", t.dataset.id);
+  } else if (action === "admin-product-delete-confirm") {
+    const id = t.dataset.id;
+    closeAdminModal();
+    AdminData.deleteProduct(id).then(function () {
+      showToast("Produk dihapus.", "info");
+      route();
+    }).catch(function (err) { showToast(err.message || "Tidak bisa menghapus produk.", "error"); });
+  } else if (action === "admin-game-add") {
+    openGameModal();
+  } else if (action === "admin-game-delete") {
+    openConfirmModal("Hapus game?", "Game yang dihapus tidak tampil di katalog. Order lama tidak terpengaruh.", "Hapus Game", "admin-game-delete-confirm", t.dataset.slug);
+  } else if (action === "admin-game-delete-confirm") {
+    const slug = t.dataset.slug;
+    closeAdminModal();
+    AdminData.deleteGame(slug).then(function () {
+      showToast("Game dihapus.", "info");
+      route();
+    }).catch(function (err) { showToast(err.message || "Tidak bisa menghapus game.", "error"); });
+  } else if (action === "admin-toggle-product") {
+    const next = t.dataset.on !== "1";
+    AdminData.toggleProduct(t.dataset.id, next).then(function () {
+      showToast(next ? "Produk diaktifkan." : "Produk dinonaktifkan.", "info");
+      route();
+    }).catch(function (err) { showToast(err.message || "Tidak bisa mengubah produk.", "error"); });
+  } else if (action === "admin-toggle-game-popular" || action === "admin-toggle-game-active") {
+    const slug = t.dataset.id;
+    const game = (adminCatalogCache || []).find(function (g) { return g.slug === slug; });
+    if (!game) return;
+    const next = t.dataset.on !== "1";
+    const patch = { slug: slug, id: game.id, name: game.name, popular: game.popular, active: game.active !== false, sort: game.sort };
+    if (action === "admin-toggle-game-popular") patch.popular = next; else patch.active = next;
+    AdminData.saveGame(patch).then(function () {
+      showToast("Game diperbarui.", "info");
+      route();
+    }).catch(function (err) { showToast(err.message || "Tidak bisa mengubah game.", "error"); });
+  } else if (action === "admin-sync") {
+    t.disabled = true;
+    AdminData.syncDigiflazz().then(function (r) {
+      showToast(r.message || "Sinkronisasi selesai.", "info");
+      route();
+    }).catch(function (err) {
+      showToast(err.message || "Sinkronisasi gagal.", "error");
+      t.disabled = false;
+    });
+  } else if (action === "admin-order-apply") {
+    AdminData.listOrders(adminOrderFilter).then(function (list) {
+      adminOrdersCache = list;
+      renderAdminOrdersTable();
+    }).catch(function (err) { showToast(err.message || "Tidak bisa memuat order.", "error"); });
+  } else if (action === "admin-order-reset") {
+    adminOrderFilter = { status: "", game: "", from: "", to: "", q: "" };
+    route();
+  } else if (action === "admin-order-detail") {
+    openAdminOrderDrawer(t.dataset.invoice);
+  } else if (action === "admin-order-drawer-close") {
+    closeAdminOrderDrawer();
+  } else if (action === "admin-resend") {
+    if (t.disabled) return;
+    t.disabled = true;
+    const inv = t.dataset.invoice;
+    AdminData.resendOrder(inv).then(function () {
+      showToast("Kirim ulang diproses — status diperbarui otomatis.", "info");
+      setTimeout(function () { if (adminDrawerInvoice === inv) refreshAdminDrawer(); }, 2600);
+    }).catch(function (err) {
+      showToast(err.message || "Tidak bisa mengirim ulang.", "error");
+      t.disabled = false;
+    });
+  } else if (action === "admin-refund-open") {
+    openRefundModal(t.dataset.invoice);
+  } else if (action === "admin-report-preset") {
+    adminReportPreset = t.dataset.preset;
+    if (adminReportPreset === "custom" && !adminReportFrom) {
+      const today = new Date().toISOString().slice(0, 10);
+      adminReportFrom = today;
+      adminReportTo = today;
+    }
+    route();
+  } else if (action === "admin-report-apply") {
+    const f = document.getElementById("ar-from");
+    const tt = document.getElementById("ar-to");
+    adminReportFrom = f ? f.value : adminReportFrom;
+    adminReportTo = tt ? tt.value : adminReportTo;
+    route();
+  } else if (action === "admin-export-csv") {
+    const range = reportRangeForPreset();
+    AdminData.exportCsv(range.from, range.to).then(function (r) {
+      showToast("CSV diunduh" + (r && r.rows != null ? " (" + r.rows + " baris)." : "."), "info");
+    }).catch(function (err) { showToast(err.message || "Ekspor gagal.", "error"); });
+  }
+});
+
+/* Bila halaman dimuat langsung di rute admin, render ulang setelah blok ini siap.
+   Bila ada override harga admin, muat ulang katalog pembeli supaya harga baru tampil. */
+if ((location.hash || "").match(/^#\/admin(\/|$)/)) { route(); }
+else if (hasAdminOverrides()) { gamesCache = null; route(); }
 </script>
 </body>
 </html>

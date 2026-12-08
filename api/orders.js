@@ -9,7 +9,28 @@
 
 const store = require('./lib/store');
 
-const INVOICE_RE = /^LT-\d{8}-\d{4}$/;
+const INVOICE_RE = /^LT-\d{8}-[0-9A-Z]{4}$/;
+
+// Rate limit: 60 request/menit/IP (PRD Bab 10.2: maks 60/menit/IP pada
+// endpoint publik). Sebelum perbaikan ini /api/orders TANPA rate limit,
+// sehingga 9.000 invoice/hari bisa dipindai bebas (SEC-001).
+const rateBuckets = new Map(); // ip -> [timestamp, ...]
+function isRateLimited(ip) {
+  const now = Date.now();
+  const list = (rateBuckets.get(ip) || []).filter((t) => now - t < 60 * 1000);
+  if (list.length >= 60) return true;
+  list.push(now);
+  rateBuckets.set(ip, list);
+  return false;
+}
+
+function getClientIp(req) {
+  // Entri pertama X-Forwarded-For adalah IP klien di Vercel (Vercel
+  // menimpa header ini, tidak bisa dipalsukan) — lihat lib/adminAuth.js.
+  const fwd = req.headers && req.headers['x-forwarded-for'];
+  if (fwd) return String(fwd).split(',')[0].trim();
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
 
 function publicOrder(order) {
   const out = {
@@ -36,6 +57,10 @@ module.exports = async (req, res) => {
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
       return res.status(405).json({ error: 'Metode tidak diizinkan. Gunakan GET.' });
+    }
+
+    if (isRateLimited(getClientIp(req))) {
+      return res.status(429).json({ error: 'Terlalu banyak permintaan. Coba lagi dalam satu menit.' });
     }
 
     // Invoice dari query ?invoice= atau dari path /api/orders/<invoice>.

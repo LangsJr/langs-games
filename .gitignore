@@ -1,0 +1,6 @@
+# Langs Games — jangan commit secret / kredensial.
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
