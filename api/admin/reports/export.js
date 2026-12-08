@@ -3,9 +3,9 @@
 // total, modal, status. Periode maksimal 90 hari. WAJIB sesi admin.
 'use strict';
 
-const auth = require('../../lib/adminAuth');
-const reports = require('../../lib/reports');
-const http = require('../../lib/adminHttp');
+const auth = require('../../../lib/adminAuth');
+const reports = require('../../../lib/reports');
+const http = require('../../../lib/adminHttp');
 
 function csvCell(v) {
   let s = String(v == null ? '' : v);

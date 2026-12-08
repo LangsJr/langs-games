@@ -5,9 +5,9 @@
 // WAJIB sesi admin.
 'use strict';
 
-const auth = require('../../lib/adminAuth');
-const reports = require('../../lib/reports');
-const http = require('../../lib/adminHttp');
+const auth = require('../../../lib/adminAuth');
+const reports = require('../../../lib/reports');
+const http = require('../../../lib/adminHttp');
 
 module.exports = async (req, res) => {
   try {

@@ -7,11 +7,11 @@
 // (terima hanya bila body.simulated === true).
 'use strict';
 
-const store = require('./lib/store');
-const duitku = require('./lib/duitku');
-const digiflazz = require('./lib/digiflazz');
-const notify = require('./lib/notify');
-const simulation = require('./lib/simulation');
+const store = require('../lib/store');
+const duitku = require('../lib/duitku');
+const digiflazz = require('../lib/digiflazz');
+const notify = require('../lib/notify');
+const simulation = require('../lib/simulation');
 
 function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;

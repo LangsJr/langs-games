@@ -8,9 +8,9 @@
 // tidak tampil di katalog pembeli.
 'use strict';
 
-const auth = require('../lib/adminAuth');
-const store = require('../lib/store');
-const http = require('../lib/adminHttp');
+const auth = require('../../lib/adminAuth');
+const store = require('../../lib/store');
+const http = require('../../lib/adminHttp');
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

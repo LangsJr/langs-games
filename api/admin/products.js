@@ -11,9 +11,9 @@
 // (order lama menyimpan amount-nya sendiri).
 'use strict';
 
-const auth = require('../lib/adminAuth');
-const store = require('../lib/store');
-const http = require('../lib/adminHttp');
+const auth = require('../../lib/adminAuth');
+const store = require('../../lib/store');
+const http = require('../../lib/adminHttp');
 
 function validateProduct(body, isUpdate) {
   const errors = {};

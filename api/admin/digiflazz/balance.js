@@ -4,11 +4,11 @@
 // bawah ambang, respons menyertakan `warning`. WAJIB sesi admin.
 'use strict';
 
-const auth = require('../../lib/adminAuth');
-const store = require('../../lib/store');
-const digiflazz = require('../../lib/digiflazz');
-const simulation = require('../../lib/simulation');
-const http = require('../../lib/adminHttp');
+const auth = require('../../../lib/adminAuth');
+const store = require('../../../lib/store');
+const digiflazz = require('../../../lib/digiflazz');
+const simulation = require('../../../lib/simulation');
+const http = require('../../../lib/adminHttp');
 
 module.exports = async (req, res) => {
   try {

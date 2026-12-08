@@ -5,9 +5,9 @@
 'use strict';
 
 const crypto = require('crypto');
-const store = require('./lib/store');
-const duitku = require('./lib/duitku');
-const notify = require('./lib/notify');
+const store = require('../lib/store');
+const duitku = require('../lib/duitku');
+const notify = require('../lib/notify');
 
 const PAYMENT_METHODS = ['QRIS', 'DANA', 'GOPAY', 'OVO'];
 const WA_RE = /^(\+62|62|0)8[1-9][0-9]{6,11}$/;

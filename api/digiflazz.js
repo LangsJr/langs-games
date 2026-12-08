@@ -12,9 +12,9 @@
 // ditolak 401. Aksi topup/cek saldo adalah operasi admin-only.
 'use strict';
 
-const adminAuth = require('./lib/adminAuth');
-const digiflazz = require('./lib/digiflazz');
-const simulation = require('./lib/simulation');
+const adminAuth = require('../lib/adminAuth');
+const digiflazz = require('../lib/digiflazz');
+const simulation = require('../lib/simulation');
 
 function readJsonBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;

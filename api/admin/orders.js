@@ -7,11 +7,11 @@
 // Rute juga menerima ?id= & ?action=resend|refund bila dipanggil lewat query.
 'use strict';
 
-const auth = require('../lib/adminAuth');
-const store = require('../lib/store');
-const digiflazz = require('../lib/digiflazz');
-const simulation = require('../lib/simulation');
-const http = require('../lib/adminHttp');
+const auth = require('../../lib/adminAuth');
+const store = require('../../lib/store');
+const digiflazz = require('../../lib/digiflazz');
+const simulation = require('../../lib/simulation');
+const http = require('../../lib/adminHttp');
 
 // Kirim ulang lewat Digiflazz (atau simulasi). Mengembalikan
 // { status: 'success'|'failed'|'processing', trxId, message }.

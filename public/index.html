@@ -1526,7 +1526,7 @@ if ((location.hash || "").match(/^#\/(checkout|bayar|status|order)(\/|$)/)) { ro
    dengan Modul 2 supaya data konsisten. Login demo memakai akun demo lokal
    admin@langs.games / demo — AKUN DEMO LOKAL, BUKAN AUTH PRODUKSI.
    MODE LIVE (!IS_DEMO): frontend memanggil /api/admin/* dengan token
-   Bearer; server memverifikasi HMAC (api/lib/adminAuth.js). Saat proyek
+   Bearer; server memverifikasi HMAC (lib/adminAuth.js). Saat proyek
    Supabase ada, auth produksi HARUS diganti ke Supabase Auth + peran admin
    (PRD ADMIN-1). Panel admin hanya lewat URL langsung — tidak ada tautan
    Admin di navigasi pembeli. */
@@ -1538,7 +1538,7 @@ const DEMO_ADMIN_EMAIL = "admin@langs.games";
 const DEMO_ADMIN_PASSWORD = "demo";
 const ADMIN_LOW_BALANCE_DEFAULT = 100000; /* Rp, ADMIN-8 */
 
-/* SKU Digiflazz contoh per nominal (cerminan api/lib/store.js DEMO_GAMES).
+/* SKU Digiflazz contoh per nominal (cerminan lib/store.js DEMO_GAMES).
    Katalog pembeli (DEMO_GAMES) tidak menyimpan SKU; peta ini dipakai panel
    admin untuk menampilkan & memvalidasi SKU. Bukan data produksi. */
 const ADMIN_DEMO_SKUS = {
@@ -2060,7 +2060,7 @@ const AdminData = {
   async syncDigiflazz() {
     if (IS_DEMO) {
       await new Promise(function (r) { setTimeout(r, 500); });
-      /* Price list simulasi (cerminan api/lib/digiflazz.js simulatePriceList). */
+      /* Price list simulasi (cerminan lib/digiflazz.js simulatePriceList). */
       const items = [
         { buyer_sku_code: "ML86", product_name: "Mobile Legends 86 Diamond", brand: "MOBILE LEGENDS", price: 19500 },
         { buyer_sku_code: "FF50", product_name: "Free Fire 50 Diamond", brand: "FREE FIRE", price: 6500 },

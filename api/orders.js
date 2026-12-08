@@ -7,7 +7,7 @@
 // dulu (lazy expiry).
 'use strict';
 
-const store = require('./lib/store');
+const store = require('../lib/store');
 
 const INVOICE_RE = /^LT-\d{8}-[0-9A-Z]{4}$/;
 

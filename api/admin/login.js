@@ -6,9 +6,9 @@
 // + audit login. Gagal -> 401 "Email atau kata sandi salah".
 'use strict';
 
-const auth = require('../lib/adminAuth');
-const store = require('../lib/store');
-const http = require('../lib/adminHttp');
+const auth = require('../../lib/adminAuth');
+const store = require('../../lib/store');
+const http = require('../../lib/adminHttp');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
